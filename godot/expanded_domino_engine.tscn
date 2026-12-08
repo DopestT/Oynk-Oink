@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://ca0a1hwgevfgi" path="res://game/expanded_domino_engine.gd" id="1"]
+
+[node name="ExpandedDominoEngine" type="Node3D" unique_id=2028741839]
+script = ExtResource("1")

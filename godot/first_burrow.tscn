@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b3gg7e0ua71uh" path="res://game/underground_routes.gd" id="1"]
+
+[node name="FirstBurrow" type="Node3D" unique_id=589965946]
+script = ExtResource("1")

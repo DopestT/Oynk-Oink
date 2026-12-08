@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b84sg3dtt8sdh" path="res://game/scrapyard.gd" id="1"]
+
+[node name="ScrapyardScramble" type="Node3D" unique_id=1208645256]
+script = ExtResource("1")

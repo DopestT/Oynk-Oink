@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1q7661hr6qjn" path="res://game/festival.gd" id="1"]
+
+[node name="FestivalFrenzy" type="Node3D" unique_id=833714462]
+script = ExtResource("1")

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cw3n4xxjicnsr" path="res://game/loading_bay.gd" id="1"]
+
+[node name="LoadingBay" type="Node3D" unique_id=137776150]
+script = ExtResource("1")

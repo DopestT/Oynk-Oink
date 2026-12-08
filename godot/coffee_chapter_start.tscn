@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://chx5c84o2rl0y" path="res://game/coffee_chapter_start.gd" id="1"]
+
+[node name="CoffeeChapterStart" type="Node" unique_id=1453064016]
+script = ExtResource("1")

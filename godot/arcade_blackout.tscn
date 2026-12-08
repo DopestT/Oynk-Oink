@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dsxh2346mdige" path="res://game/cyber_routes.gd" id="1"]
+
+[node name="ArcadeBlackout" type="Node3D" unique_id=727978184]
+script = ExtResource("1")
+map_number = 3

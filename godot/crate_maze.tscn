@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b6526wqiagwpf" path="res://game/warehouse_routes.gd" id="1"]
+
+[node name="CrateMaze" type="Node3D" unique_id=1766841745]
+script = ExtResource("1")

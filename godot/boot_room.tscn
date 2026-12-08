@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b7orbujbi2bsl" path="res://game/boot_room.gd" id="1"]
+
+[node name="BootRoom" type="Node3D" unique_id=751882140]
+script = ExtResource("1")

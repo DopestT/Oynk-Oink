@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b1kjb27xoh8yq" path="res://game/daily_grind.gd" id="1"]
+
+[node name="TheDailyGrind" type="Node3D" unique_id=1958560246]
+script = ExtResource("1")

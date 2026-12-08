@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://22vuqs2rm4ev" path="res://game/clockwork.gd" id="1"]
+
+[node name="ClockworkChaos" type="Node3D" unique_id=415306646]
+script = ExtResource("1")

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://61v5l5kedlm8" path="res://game/morning_rush.gd" id="1"]
+
+[node name="MorningRush" type="Node3D" unique_id=915941814]
+script = ExtResource("1")

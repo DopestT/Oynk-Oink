@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bhf0m20nyc12q" path="res://game/coffee_contact.gd" id="1"]
+
+[node name="CoffeeCatastrophe" type="Node3D" unique_id=1811048642]
+script = ExtResource("1")

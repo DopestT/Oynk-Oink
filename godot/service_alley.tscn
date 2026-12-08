@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bgmnf1rnushn8" path="res://game/service_alley.gd" id="1"]
+
+[node name="ServiceAlley" type="Node3D" unique_id=1282410144]
+script = ExtResource("1")

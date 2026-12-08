@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://djrqj78cxeiux" path="res://game/finale.gd" id="1"]
+
+[node name="DominoEngine" type="Node3D" unique_id=361028766]
+script = ExtResource("1")

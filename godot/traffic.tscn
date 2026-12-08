@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://drdcfm1erhg" path="res://game/traffic.gd" id="1"]
+
+[node name="TrafficTangle" type="Node3D" unique_id=2076565802]
+script = ExtResource("1")

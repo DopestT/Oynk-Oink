@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://3tfxqn5k7yhx" path="res://game/cyber.gd" id="1"]
+
+[node name="CyberDistrict" type="Node3D" unique_id=1424282198]
+script = ExtResource("1")

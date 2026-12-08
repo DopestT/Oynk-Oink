@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://6cwj8dhwr8ld" path="res://game/festival_routes.gd" id="1"]
+
+[node name="Soundcheck" type="Node3D" unique_id=1865373042]
+script = ExtResource("1")

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://de38c7oetlj65" path="res://game/traffic_routes.gd" id="1"]
+
+[node name="TramDepot" type="Node3D" unique_id=1808949397]
+script = ExtResource("1")
