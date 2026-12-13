@@ -1,0 +1,60 @@
+{
+  "id": "undercover_bacon",
+  "title": "Undercover Bacon",
+  "beats": [
+    {
+      "speaker": "Snort",
+      "line": "You told us you worked in construction!"
+    },
+    {
+      "speaker": "Porkchop",
+      "line": "Whoa! I WAS a cop. Past tense!"
+    },
+    {
+      "speaker": "Snort",
+      "line": "That is exactly what an undercover cop would say."
+    },
+    {
+      "speaker": "Porkchop",
+      "line": "I am retired!"
+    },
+    {
+      "speaker": "Penny",
+      "line": "So why did you quit?"
+    },
+    {
+      "speaker": "Porkchop",
+      "line": "Too much paperwork. Not enough action."
+    },
+    {
+      "speaker": "Glitch",
+      "line": "Any unsolved cases?"
+    },
+    {
+      "speaker": "Porkchop",
+      "line": "Actually... there is one."
+    },
+    {
+      "speaker": "Nibbles",
+      "line": "Can we solve it?"
+    },
+    {
+      "speaker": "Porkchop",
+      "line": "Twenty years ago, something disappeared from the Oynkopolis Museum."
+    },
+    {
+      "speaker": "Truffle",
+      "line": "The Golden Truffle? My grandfather donated it."
+    },
+    {
+      "speaker": "Snort",
+      "line": "Does EVERYBODY here have a secret?"
+    },
+    {
+      "speaker": "Glitch",
+      "line": "Hold on. That is not a stain. That is a coordinate."
+    }
+  ],
+  "relax_after_beat": 4,
+  "next_mission": "cold_case_missing_golden_truffle"
+}
