@@ -6,6 +6,8 @@ var camera: Camera3D
 var selected := 0
 var touch_dir := Vector2.ZERO
 var sprint_enabled := false
+var sprint_button: Button
+var direction_buttons: Array[Button] = []
 var action_time := 0.0
 var status: Label
 var practice_ball: RigidBody3D
@@ -58,9 +60,11 @@ func _ready():
 		b.text = pair[0]
 		b.custom_minimum_size = Vector2(100,60)
 		controls.add_child(b)
+		direction_buttons.append(b)
 		b.button_down.connect(func(): touch_dir = pair[1])
 		b.button_up.connect(func(): touch_dir = Vector2.ZERO)
 	var sprint = Button.new()
+	sprint_button = sprint
 	sprint.text = "Sprint"
 	sprint.toggle_mode = true
 	controls.add_child(sprint)
@@ -98,6 +102,7 @@ func _ready():
 	build_mechanism()
 	select_hero(0)
 func select_hero(i: int):
+	reset_movement_input()
 	var pos = hero.position if is_instance_valid(hero) else Vector3.ZERO
 	if is_instance_valid(hero):
 		hero.queue_free()
@@ -165,7 +170,21 @@ func _process(delta):
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
 
+func reset_movement_input():
+	touch_dir = Vector2.ZERO
+	sprint_enabled = false
+	if is_instance_valid(sprint_button):
+		sprint_button.set_pressed_no_signal(false)
+	for button in direction_buttons:
+		if is_instance_valid(button):
+			button.set_pressed_no_signal(false)
+
+func _notification(what: int):
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		reset_movement_input()
+
 func reset_ball():
+	reset_movement_input()
 	practice_ball.linear_velocity = Vector3.ZERO
 	practice_ball.angular_velocity = Vector3.ZERO
 	practice_ball.position = hero.position + Vector3(0,0.5,2)
