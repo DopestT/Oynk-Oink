@@ -3,6 +3,11 @@ var walker: CharacterBody3D
 var shuttle: AnimatableBody3D
 var shuttle_time := 0.0
 var riding := false
+var hazard_clock := 0.0
+var hazard: MeshInstance3D
+var checkpoint: MeshInstance3D
+var respawn := Vector3.ZERO
+var damage_count := 0
 var jump_speed := 0.0
 var grounded := true
 var powered := false
@@ -26,6 +31,7 @@ func _ready():
 	wall(Vector3(4,1,9),Vector3(4,2,0.5))
 	build_power_station()
 	build_shuttle()
+	build_hazard()
 	var jump_button = Button.new()
 	jump_button.text = "Jump (J)"
 	sprint_button.get_parent().add_child(jump_button)
@@ -66,6 +72,7 @@ func _process(delta):
 		grounded = true
 		jump_speed = 0.0
 	hero.position = walker.position
+	check_hazard()
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
 
@@ -90,6 +97,9 @@ func play_action():
 		status.text = "Glitch | POWER ON" if powered else "Glitch | POWER OFF"
 func _physics_process(delta):
 	super._physics_process(delta)
+	hazard_clock += delta
+	if is_instance_valid(hazard):
+		hazard.material_override.albedo_color = Color("ff4040") if hazard_active() else Color("526779")
 	if is_instance_valid(shuttle):
 		var previous = shuttle.position
 		shuttle_time += delta
@@ -125,3 +135,33 @@ func build_shuttle():
 	mesh.mesh.size = shape.shape.size
 	shuttle.add_child(mesh)
 	add_child(shuttle)
+
+func build_hazard():
+	hazard = MeshInstance3D.new()
+	hazard.mesh = BoxMesh.new()
+	hazard.mesh.size = Vector3(2,0.12,2)
+	hazard.position = Vector3(8,0.06,4)
+	hazard.material_override = StandardMaterial3D.new()
+	add_child(hazard)
+	checkpoint = MeshInstance3D.new()
+	checkpoint.mesh = BoxMesh.new()
+	checkpoint.mesh.size = Vector3(1.5,0.08,1.5)
+	checkpoint.position = Vector3(8,0.04,1)
+	checkpoint.material_override = StandardMaterial3D.new()
+	checkpoint.material_override.albedo_color = Color("43df93")
+	add_child(checkpoint)
+func hazard_active() -> bool:
+	return fmod(hazard_clock,4.0) >= 2.0
+func check_hazard():
+	if not is_instance_valid(hazard): return
+	var pos = hero.position
+	if absf(pos.x-checkpoint.position.x)<0.75 and absf(pos.z-checkpoint.position.z)<0.75 and pos.y<0.2:
+		respawn = Vector3(checkpoint.position.x,0,checkpoint.position.z)
+	if hazard_active() and absf(pos.x-hazard.position.x)<1.0 and absf(pos.z-hazard.position.z)<1.0 and pos.y<0.3:
+		damage_count += 1
+		hero.position = respawn
+		walker.position = respawn
+		jump_speed = 0.0
+		grounded = true
+		riding = false
+		reset_movement_input()
