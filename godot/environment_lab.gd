@@ -3,6 +3,9 @@ var walker: CharacterBody3D
 var conveyor: MeshInstance3D
 var conveyor_speed := 2.0
 var shuttle: AnimatableBody3D
+var elevator: AnimatableBody3D
+var elevator_clock := 0.0
+var elevator_riding := false
 var shuttle_time := 0.0
 var riding := false
 var hazard_clock := 0.0
@@ -39,6 +42,7 @@ func _ready():
 	build_shuttle()
 	build_hazard()
 	build_conveyor()
+	build_elevator()
 	var jump_button = Button.new()
 	jump_button.text = "Jump (J)"
 	sprint_button.get_parent().add_child(jump_button)
@@ -74,9 +78,11 @@ func _process(delta):
 	var hit = walker.move_and_collide(Vector3(0,desired.y,0))
 	grounded = false
 	riding = false
+	elevator_riding = false
 	if hit:
 		grounded = jump_speed <= 0 and hit.get_normal().y > 0.5
 		riding = grounded and hit.get_collider() == shuttle
+		elevator_riding = grounded and hit.get_collider() == elevator
 		jump_speed = 0.0
 	if walker.position.y <= 0:
 		walker.position.y = 0
@@ -124,12 +130,31 @@ func _physics_process(delta):
 			walker.position = hero.position
 			walker.move_and_collide(shuttle.position - previous)
 			hero.position = walker.position
+	if is_instance_valid(elevator):
+		var previous_y = elevator.position.y
+		elevator_clock += delta
+		var phase = fmod(elevator_clock, 8.0)
+		var height = clampf(minf(phase-1.0, 7.0-phase)/2.0, 0.0, 1.0)*1.8
+		if elevator_riding and is_instance_valid(hero):
+			walker.position = hero.position
+			walker.add_collision_exception_with(elevator)
+			var obstruction = walker.move_and_collide(Vector3(0,0.2+height-previous_y,0))
+			walker.remove_collision_exception_with(elevator)
+			if obstruction:
+				walker.position = hero.position
+				elevator_clock -= delta
+			else:
+				elevator.position.y = 0.2+height
+				hero.position = walker.position
+		else:
+			elevator.position.y = 0.2+height
 	if powered and is_instance_valid(rotor):
 		rotor.rotate_y(delta * 2.0)
 
 func request_jump():
 	if grounded:
 		riding = false
+		elevator_riding = false
 		jump_speed = 6.5
 		grounded = false
 func _unhandled_key_input(event):
@@ -180,6 +205,7 @@ func check_hazard():
 		jump_speed = 0.0
 		grounded = true
 		riding = false
+		elevator_riding = false
 		reset_movement_input()
 
 func update_landing(delta: float):
@@ -224,3 +250,20 @@ func build_conveyor():
 		arrow.rotation.x = -PI/2
 		arrow.position = Vector3(-1.6+i*0.8,0.04,0)
 		conveyor.add_child(arrow)
+
+func build_elevator():
+	elevator = AnimatableBody3D.new()
+	elevator.sync_to_physics = false
+	elevator.collision_layer = 3
+	elevator.position = Vector3(-7,0.2,-5)
+	var shape = CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(2.4,0.4,2.4)
+	elevator.add_child(shape)
+	var mesh = MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.mesh.size = shape.shape.size
+	mesh.material_override = StandardMaterial3D.new()
+	mesh.material_override.albedo_color = Color("d3a849")
+	elevator.add_child(mesh)
+	add_child(elevator)
