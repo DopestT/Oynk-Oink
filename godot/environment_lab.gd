@@ -1,5 +1,7 @@
 extends "res://character_playground.gd"
 var walker: CharacterBody3D
+var conveyor: MeshInstance3D
+var conveyor_speed := 2.0
 var shuttle: AnimatableBody3D
 var shuttle_time := 0.0
 var riding := false
@@ -36,6 +38,7 @@ func _ready():
 	build_power_station()
 	build_shuttle()
 	build_hazard()
+	build_conveyor()
 	var jump_button = Button.new()
 	jump_button.text = "Jump (J)"
 	sprint_button.get_parent().add_child(jump_button)
@@ -65,6 +68,8 @@ func _process(delta):
 	var impact_speed = -jump_speed
 	desired.y = jump_speed * delta
 	walker.position = start
+	if was_grounded and on_conveyor(start):
+		desired.x += conveyor_speed * delta
 	walker.move_and_collide(Vector3(desired.x,0,desired.z))
 	var hit = walker.move_and_collide(Vector3(0,desired.y,0))
 	grounded = false
@@ -199,3 +204,23 @@ func apply_landing_balance(amount: float):
 			var pose = rig.get_bone_global_pose_no_override(bone)
 			pose.basis = Basis(Vector3.FORWARD, amount * (1.0 if side == 0 else -1.0)) * pose.basis
 			rig.set_bone_global_pose_override(bone, pose, 1.0, true)
+
+func on_conveyor(pos: Vector3) -> bool:
+	return is_instance_valid(conveyor) and absf(pos.x-4.0)<2.0 and absf(pos.z+5.0)<1.0 and pos.y<0.15
+
+func build_conveyor():
+	conveyor = MeshInstance3D.new()
+	conveyor.mesh = BoxMesh.new()
+	conveyor.mesh.size = Vector3(4,0.04,2)
+	conveyor.position = Vector3(4,0.02,-5)
+	conveyor.material_override = StandardMaterial3D.new()
+	conveyor.material_override.albedo_color = Color("396f89")
+	add_child(conveyor)
+	for i in range(5):
+		var arrow = Label3D.new()
+		arrow.text = ">"
+		arrow.font_size = 64
+		arrow.pixel_size = 0.008
+		arrow.rotation.x = -PI/2
+		arrow.position = Vector3(-1.6+i*0.8,0.04,0)
+		conveyor.add_child(arrow)
