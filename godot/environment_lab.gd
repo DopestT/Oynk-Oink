@@ -10,6 +10,9 @@ var respawn := Vector3.ZERO
 var damage_count := 0
 var jump_speed := 0.0
 var grounded := true
+var landing_elapsed := 1.0
+var landing_strength := 0.0
+var landing_count := 0
 var powered := false
 var terminal: MeshInstance3D
 var rotor: MeshInstance3D
@@ -53,10 +56,12 @@ func wall(at: Vector3, dimensions: Vector3):
 	add_child(body)
 func _process(delta):
 	if not is_instance_valid(walker): return
+	var was_grounded = grounded
 	var start = hero.position
 	super._process(delta)
 	var desired = hero.position - start
 	jump_speed -= 18.0 * delta
+	var impact_speed = -jump_speed
 	desired.y = jump_speed * delta
 	walker.position = start
 	walker.move_and_collide(Vector3(desired.x,0,desired.z))
@@ -72,6 +77,11 @@ func _process(delta):
 		grounded = true
 		jump_speed = 0.0
 	hero.position = walker.position
+	if grounded and not was_grounded and impact_speed > 1.0:
+		landing_elapsed = 0.0
+		landing_strength = clampf(impact_speed / 8.0, 0.0, 1.0)
+		landing_count += 1
+	update_landing(delta)
 	check_hazard()
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
@@ -165,3 +175,9 @@ func check_hazard():
 		grounded = true
 		riding = false
 		reset_movement_input()
+
+func update_landing(delta: float):
+	landing_elapsed += delta
+	var t = clampf(landing_elapsed / 0.22, 0.0, 1.0)
+	var compression = sin(PI * t) * landing_strength * 0.07 if grounded else 0.0
+	hero.scale = Vector3(1.0 + compression * 0.4, 1.0 - compression, 1.0 + compression * 0.4)
