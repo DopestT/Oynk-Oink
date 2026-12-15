@@ -13,6 +13,7 @@ var grounded := true
 var landing_elapsed := 1.0
 var landing_strength := 0.0
 var landing_count := 0
+var landing_balance := 0.0
 var powered := false
 var terminal: MeshInstance3D
 var rotor: MeshInstance3D
@@ -181,3 +182,20 @@ func update_landing(delta: float):
 	var t = clampf(landing_elapsed / 0.22, 0.0, 1.0)
 	var compression = sin(PI * t) * landing_strength * 0.07 if grounded else 0.0
 	hero.scale = Vector3(1.0 + compression * 0.4, 1.0 - compression, 1.0 + compression * 0.4)
+	apply_landing_balance(compression * 2.5)
+
+func apply_landing_balance(amount: float):
+	landing_balance = amount
+	var skeleton = hero.find_children("*", "Skeleton3D", true, false)
+	if skeleton.is_empty(): return
+	var rig = skeleton[0] as Skeleton3D
+	for side in [0, 1]:
+		var bone = rig.find_bone(["ArmLeft", "ArmRight"][side])
+		if bone < 0: bone = rig.find_bone(["Arm_L", "Arm_R"][side])
+		if bone < 0: continue
+		if amount <= 0.0001:
+			rig.set_bone_global_pose_override(bone, Transform3D.IDENTITY, 0.0, false)
+		else:
+			var pose = rig.get_bone_global_pose_no_override(bone)
+			pose.basis = Basis(Vector3.FORWARD, amount * (1.0 if side == 0 else -1.0)) * pose.basis
+			rig.set_bone_global_pose_override(bone, pose, 1.0, true)
