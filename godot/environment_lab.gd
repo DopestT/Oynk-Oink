@@ -20,6 +20,10 @@ var landing_strength := 0.0
 var landing_count := 0
 var landing_balance := 0.0
 var powered := false
+var circuit_latched := false
+var upper_relay := false
+var plant_complete := false
+var relay: MeshInstance3D
 var terminal: MeshInstance3D
 var rotor: MeshInstance3D
 func _ready():
@@ -43,6 +47,7 @@ func _ready():
 	build_hazard()
 	build_conveyor()
 	build_elevator()
+	build_relay()
 	var jump_button = Button.new()
 	jump_button.text = "Jump (J)"
 	sprint_button.get_parent().add_child(jump_button)
@@ -95,6 +100,7 @@ func _process(delta):
 		landing_count += 1
 	update_landing(delta)
 	check_hazard()
+	update_plant()
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
 
@@ -267,3 +273,29 @@ func build_elevator():
 	mesh.material_override.albedo_color = Color("d3a849")
 	elevator.add_child(mesh)
 	add_child(elevator)
+
+func gate_unlocked() -> bool:
+	return powered and circuit_latched and upper_relay
+
+func build_relay():
+	relay = MeshInstance3D.new()
+	relay.mesh = SphereMesh.new()
+	relay.mesh.radius = 0.25
+	relay.mesh.height = 0.5
+	relay.position = Vector3(-7,2.6,-5)
+	relay.material_override = StandardMaterial3D.new()
+	relay.material_override.albedo_color = Color("e5a43b")
+	add_child(relay)
+
+func update_plant():
+	if not powered:
+		circuit_latched = false
+		upper_relay = false
+	elif pad_active:
+		circuit_latched = true
+	if powered and circuit_latched and elevator_riding and hero.position.y > 1.9:
+		upper_relay = true
+	if gate_unlocked() and absf(hero.position.x)<1.8 and hero.position.z>9.5:
+		plant_complete = true
+	relay.material_override.albedo_color = Color("45d477") if upper_relay else Color("e5a43b")
+	status.text = "POWER PLANT | " + ("COMPLETE" if plant_complete else "Reach exit" if gate_unlocked() else "Ride elevator to relay" if circuit_latched else "Put ball on plate" if powered else "Glitch: restore power")

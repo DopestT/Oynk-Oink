@@ -216,4 +216,7 @@ func _physics_process(delta):
 	var offset = practice_ball.position - pressure_pad.position
 	pad_active = absf(offset.x) < 0.9 and absf(offset.z) < 0.9 and offset.y < 0.9
 	pressure_pad.material_override.albedo_color = Color("45d477") if pad_active else Color("555c66")
-	puzzle_gate.position.y = move_toward(puzzle_gate.position.y, 3.5 if pad_active else 1.0, delta * 2.0)
+	puzzle_gate.position.y = move_toward(puzzle_gate.position.y, 3.5 if gate_unlocked() else 1.0, delta * 2.0)
+
+func gate_unlocked() -> bool:
+	return pad_active
