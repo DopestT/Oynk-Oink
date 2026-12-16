@@ -19,6 +19,9 @@ var landing_elapsed := 1.0
 var landing_strength := 0.0
 var landing_count := 0
 var landing_balance := 0.0
+var energy_tokens := 10
+var energy_label: Label
+var energy_pickups: Array[MeshInstance3D] = []
 var powered := false
 var circuit_latched := false
 var upper_relay := false
@@ -44,6 +47,7 @@ func _ready():
 	wall(Vector3(-4,1,9),Vector3(4,2,0.5))
 	wall(Vector3(4,1,9),Vector3(4,2,0.5))
 	build_power_station()
+	build_energy_track()
 	build_shuttle()
 	build_hazard()
 	build_conveyor()
@@ -103,6 +107,7 @@ func _process(delta):
 	update_landing(delta)
 	check_hazard()
 	update_plant()
+	collect_energy()
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
 
@@ -122,6 +127,8 @@ func build_power_station():
 func play_action():
 	super.play_action()
 	if selected == 2 and is_instance_valid(terminal) and hero.position.distance_to(terminal.position) < 2.0:
+		if not powered and not spend_energy(5):
+			return
 		powered = not powered
 		terminal.material_override.albedo_color = Color("45d477") if powered else Color("a33b42")
 		status.text = "Glitch | POWER ON" if powered else "Glitch | POWER OFF"
@@ -315,3 +322,39 @@ func update_plant():
 		exit_indicator.material_override.albedo_color = Color("45d477") if gate_unlocked() else Color("a33b42")
 	relay.material_override.albedo_color = Color("45d477") if upper_relay else Color("e5a43b")
 	status.text = "POWER PLANT | " + ("COMPLETE" if plant_complete else "Reach exit" if gate_unlocked() else "Ride elevator to relay" if circuit_latched else "Put ball on plate" if powered else "Glitch: restore power")
+
+func build_energy_track():
+	energy_label = Label.new()
+	status.get_parent().add_child(energy_label)
+	for at in [Vector3(0,0.7,1), Vector3(1,0.7,2), Vector3(2,0.7,3), Vector3(3,0.7,4), Vector3(4,0.7,5), Vector3(-3,0.7,3), Vector3(-7,0.7,-4)]:
+		var token = MeshInstance3D.new()
+		token.mesh = SphereMesh.new()
+		token.mesh.radius = 0.18
+		token.mesh.height = 0.36
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color("ffc43d")
+		mat.emission_enabled = true
+		mat.emission = Color("ffc43d")
+		token.material_override = mat
+		token.position = at
+		add_child(token)
+		energy_pickups.append(token)
+	refresh_energy()
+
+func refresh_energy():
+	if is_instance_valid(energy_label):
+		energy_label.text = "ENERGY: %d | Generator: 5" % energy_tokens
+
+func spend_energy(cost: int) -> bool:
+	if cost < 0 or energy_tokens < cost:
+		return false
+	energy_tokens -= cost
+	refresh_energy()
+	return true
+
+func collect_energy():
+	for token in energy_pickups:
+		if token.visible and hero.position.distance_to(token.position) < 0.95:
+			token.hide()
+			energy_tokens += 5
+	refresh_energy()
