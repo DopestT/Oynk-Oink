@@ -28,6 +28,10 @@ func audit():
  var complete = p.plant_complete
  p.powered = false
  p.update_plant()
- var reset = not p.gate_unlocked()
- print("LOCKED=",locked," ORDERED=",ordered," LATCHED=",latched," UNLOCKED=",unlocked," COMPLETE=",complete," RESET=",reset)
- quit(0 if locked and ordered and latched and unlocked and complete and reset else 1)
+ var reset = not p.gate_unlocked() and not p.plant_complete and not p.circuit_latched and not p.upper_relay
+ var prompt_reset = p.status.text.ends_with("Glitch: restore power")
+ p.powered = true
+ p.update_plant()
+ var retry = not p.plant_complete and not p.gate_unlocked()
+ print("LOCKED=",locked," ORDERED=",ordered," LATCHED=",latched," UNLOCKED=",unlocked," COMPLETE=",complete," RESET=",reset," PROMPT=",prompt_reset," RETRY=",retry)
+ quit(0 if locked and ordered and latched and unlocked and complete and reset and prompt_reset and retry else 1)

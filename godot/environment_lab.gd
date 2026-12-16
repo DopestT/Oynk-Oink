@@ -291,6 +291,7 @@ func update_plant():
 	if not powered:
 		circuit_latched = false
 		upper_relay = false
+		plant_complete = false
 	elif pad_active:
 		circuit_latched = true
 	if powered and circuit_latched and elevator_riding and hero.position.y > 1.9:
