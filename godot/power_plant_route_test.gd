@@ -1,0 +1,92 @@
+extends SceneTree
+# One continuous run. Only input events move the hero or affect the mechanism.
+# godot --headless --fixed-fps 60 --script res://power_plant_route_test.gd
+var p
+var capture := OS.get_environment("PLANT_CAPTURE")
+var failures := 0
+
+func _initialize():
+	call_deferred("run")
+
+func expect(ok: bool, label: String):
+	print("PASS " if ok else "FAIL ", label, "  pos=", p.hero.position, "  t=", p.format_time(p.level_time))
+	if not ok:
+		failures += 1
+
+func tap(key: Key):
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await process_frame
+
+func wait_for(predicate: Callable, seconds: float):
+	var elapsed := 0.0
+	while not predicate.call() and elapsed < seconds:
+		await process_frame
+		elapsed += maxf(p.get_process_delta_time(), 0.001)
+	return predicate.call()
+
+func walk(axis: int, target: float):
+	var sign_dir := signf(target - p.hero.position[axis])
+	var action := (("ui_right" if sign_dir > 0 else "ui_left") if axis == 0 else ("ui_down" if sign_dir > 0 else "ui_up"))
+	Input.action_press(action)
+	var reached = await wait_for(func(): return sign_dir * (target - p.hero.position[axis]) < 0.045, 7.0)
+	Input.action_release(action)
+	await process_frame
+	if not reached:
+		expect(false, "walk %s to %.2f" % [action, target])
+
+func shot(label: String):
+	if capture.is_empty(): return
+	await RenderingServer.frame_post_draw
+	var err := root.get_texture().get_image().save_png(capture + "-" + label + ".png")
+	if err != OK: failures += 1
+
+func run():
+	p = load("res://power_plant_run.tscn").instantiate()
+	root.add_child(p)
+	current_scene = p
+	for i in range(12): await process_frame
+	await shot("intro")
+	expect(p.level_time == 0 and p.start_card.visible, "title waits for input")
+	await tap(KEY_ENTER)
+	await tap(KEY_3)
+	expect(p.level_started and p.selected == 2, "Glitch selected")
+	await shot("spawn")
+	await walk(0, 3.0)
+	await walk(2, 2.1)
+	await tap(KEY_SPACE)
+	expect(p.powered, "generator on")
+	await tap(KEY_1)
+	await walk(2, 0.8)
+	await walk(0, 0)
+	await shot("kick")
+	await tap(KEY_SPACE)
+	expect(await wait_for(func(): return p.circuit_latched, 3), "one kick latches plate")
+	await walk(0, -7.0)
+	await walk(2, -3.45)
+	await wait_for(func(): return fmod(p.elevator_clock, 8.0) >= 7.35 or fmod(p.elevator_clock, 8.0) < 0.1, 8.1)
+	await tap(KEY_J)
+	await walk(2, -5.0)
+	expect(await wait_for(func(): return p.elevator_riding, 1.2), "land on lift")
+	expect(await wait_for(func(): return p.upper_relay, 5.0), "ride to relay")
+	await shot("relay")
+	await walk(0, 0.0)
+	await walk(2, 6.0)
+	await shot("exit")
+	await walk(2, 9.53)
+	expect(p.level_finished and p.finish_card.visible and p.damage_count == 0, "clean finish")
+	var final_time: float = p.level_time
+	for i in range(10): await process_frame
+	expect(p.level_time == final_time, "finish freezes timer")
+	await shot("finish")
+	await tap(KEY_ENTER)
+	await process_frame
+	p = current_scene
+	expect(p.start_card.visible and not p.level_started and not p.powered and not p.circuit_latched and not p.upper_relay and p.energy_tokens == 10, "replay resets level")
+	print("ROUTE_FAILURES=", failures)
+	quit(1 if failures else 0)
