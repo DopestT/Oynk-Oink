@@ -88,9 +88,12 @@ func run():
 	await shot("kick")
 	await tap(KEY_SPACE)
 	expect(await wait_for(func(): return p.circuit_latched, 3), "one kick latches plate")
+	# The bonus run uses the on-screen sprint toggle to catch the first lift.
+	if bonus: p.sprint_button.button_pressed = true
 	await walk(0, -7.0)
 	await walk(2, -3.45)
-	await wait_for(func(): return fmod(p.elevator_clock, 8.0) >= 7.05 or fmod(p.elevator_clock, 8.0) < 0.55, 8.1)
+	if bonus: p.sprint_button.button_pressed = false
+	await wait_for(func(): return fmod(p.elevator_clock, 8.0) >= 7.05 or fmod(p.elevator_clock, 8.0) < 1.0, 8.1)
 	await tap(KEY_J)
 	await walk(2, -5.0)
 	expect(await wait_for(func(): return p.elevator_riding, 1.2), "land on lift")

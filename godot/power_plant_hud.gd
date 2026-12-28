@@ -183,6 +183,8 @@ func update_display():
 	if bearing.visible:
 		var angle := roundi(offset.angle() / (PI/4.0))
 		var arrow: String = ["→","↘","↓","↙","←","↖","↑","↗"][posmod(angle,8)]
-		bearing.text = "%s   %s   %.0f m" % [arrow, ["Power","Ball","Lift","Exit"][step], offset.length()]
+		bearing.text = "%s   %s   %.0f m" % [arrow, ["Power","Plate" if p.yard.aiming else "Ball","Lift","Exit"][step], offset.length()]
 		bearing.reset_size()
 		bearing.position = dashboard.size * 0.5 + offset.normalized() * Vector2(315,188) - bearing.size * 0.5
+		if p.yard.aiming:
+			bearing.position.x += 101

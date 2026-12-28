@@ -17,6 +17,8 @@ var drone_shadow: MeshInstance3D
 var secret: Node3D
 var guide: Array[MeshInstance3D] = []
 var aligned := false
+var aiming := false
+var foreground: Array[MeshInstance3D] = []
 var danger_strips: Array[MeshInstance3D] = []
 
 func box(holder: Node3D, at: Vector3, size: Vector3, color: Color, lit := false) -> MeshInstance3D:
@@ -78,6 +80,9 @@ func build(p):
 					if node != p.puzzle_gate:
 						box(node, Vector3(0,size.y/2+0.012,0), Vector3(size.x,0.024,size.z), DEEP)
 						box(node, Vector3(0,size.y/2+0.027,0), Vector3(size.x,0.014,0.06), AMBER, true)
+					if is_equal_approx(node.position.z,9.0):
+						for item in node.get_children():
+							if item is MeshInstance3D: foreground.append(item)
 	build_skyline()
 	build_devices()
 	build_patrol()
@@ -176,13 +181,20 @@ func build_patrol():
 
 func tick(clock: float):
 	var p = level
+	# Keep the barrier solid but translucent when it occludes the foreground.
+	var proximity := smoothstep(5.4, 7.15, p.hero.position.z)
+	for item in foreground:
+		var mat: StandardMaterial3D = item.material_override
+		var fade := proximity if absf(item.get_parent().position.x-p.hero.position.x) < item.mesh.size.x*0.5 + 1.5 else 0.0
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if fade > 0.01 else BaseMaterial3D.TRANSPARENCY_DISABLED
+		mat.albedo_color.a = 1.0 - fade*0.78
 	var ball: Vector3 = p.practice_ball.position
 	var aim: Vector3 = (ball - p.hero.position).slide(Vector3.UP)
 	var to_pad: Vector3 = (p.pressure_pad.position - ball).slide(Vector3.UP)
 	var sight := aim.normalized()
 	var length := to_pad.dot(sight)
 	aligned = length > 0 and (to_pad - length*sight).length() < 0.82
-	var aiming: bool = p.powered and not p.circuit_latched and p.selected in [0,1] and ball.distance_to(p.hero.position) < 2.5 and aim.length() > 0.1
+	aiming = p.powered and not p.circuit_latched and p.selected in [0,1] and ball.distance_to(p.hero.position) < 2.5 and aim.length() > 0.1
 	for i in range(guide.size()):
 		var dot := guide[i]
 		dot.visible = aiming

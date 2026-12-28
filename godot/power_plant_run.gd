@@ -181,6 +181,8 @@ func play_action():
 		return
 	var was_powered := powered
 	var delta_ball := practice_ball.position - hero.position
+	if selected in [0,1] and delta_ball.length() < 2.5 and delta_ball.slide(Vector3.UP).length() > 0.1:
+		hero.rotation.y = atan2(delta_ball.x, delta_ball.z)
 	super.play_action()
 	if powered and not was_powered:
 		sparks.fire(terminal.position, 21, 2.5, true)
@@ -214,6 +216,8 @@ func frame_player(delta: float, snap: bool):
 	target.y = maxf(0.0, hero.position.y - 0.8) * 0.8
 	var input_dir := (Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + touch_dir).limit_length()
 	target += Vector3(input_dir.x, 0, input_dir.y) * 0.85
+	if yard.aiming:
+		target += (pressure_pad.position-hero.position).slide(Vector3.UP).limit_length(1.55)
 	if not camera_ready or snap:
 		camera_target = target
 		camera_ready = true
@@ -239,7 +243,7 @@ func current_objective() -> String:
 	if not circuit_latched:
 		if selected not in [0,1]: return "Switch to Oynk (1) to kick the ball."
 		if hero.position.distance_to(practice_ball.position) >= 2.5: return "Move behind the ball. Use B to return it."
-		if selected in [0,1] and not yard.aligned:
+		if not yard.aligned:
 			return "Line up behind the ball. Aim for a mint guide."
 		return "Press Space to send the ball onto the plate."
 	if not upper_relay:
