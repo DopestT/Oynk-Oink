@@ -40,7 +40,9 @@ func _ready():
 	exit_sign.name = "ExitSign"
 	exit_sign.font_size = 40
 	exit_sign.pixel_size = 0.01
-	exit_sign.position = Vector3(0,4.7,9)
+	exit_sign.position = Vector3(0,0.035,10.7)
+	exit_sign.rotation.x = -PI/2
+	exit_sign.modulate = Color("65f3d2")
 	add_child(exit_sign)
 	add_child(yard)
 	yard.build(self)
@@ -230,8 +232,8 @@ func frame_player(delta: float, snap: bool):
 	for part in puzzle_gate.get_children():
 		if part is MeshInstance3D:
 			part.visible = not (gate_unlocked() and puzzle_gate.position.y > 2.65)
-	exit_indicator.visible = not (gate_unlocked() and hero.position.z > 2.0)
-	$ExitSign.visible = hero.position.z < 1.8
+	exit_indicator.visible = camera.position.z < 7.5
+	$ExitSign.visible = gate_unlocked()
 
 func current_objective() -> String:
 	if plant_complete: return "Complete!"

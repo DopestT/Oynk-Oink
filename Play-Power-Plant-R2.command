@@ -1,7 +1,7 @@
 #!/bin/zsh
 # A local shortcut to the tested Level 1 scene. Keep alongside the godot directory.
 set -eu
-cd "$(dirname "$0")/godot"
+cd "${0:A:h}/godot"
 engine=/opt/homebrew/bin/godot
 if [[ ! -x "$engine" ]]; then engine=/Applications/Godot.app/Contents/MacOS/Godot; fi
 if [[ ! -x "$engine" ]]; then
