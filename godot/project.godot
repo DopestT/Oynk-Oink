@@ -10,11 +10,13 @@ config_version=5
 
 [application]
 
-config/name="OinkOynk Chapter Development"
-run/main_scene="res://intro/expanded_boot.tscn"
+config/name="OINKOYNK - Oynkopolis"
+run/main_scene="res://showcase/terminal.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
+
+Circuit="*res://showcase/circuit.gd"
 
 StoryReplay="*res://intro/story_replay.gd"
 ChapterReplay="*res://intro/chapter_replay.gd"
@@ -24,6 +26,7 @@ ExportFrame="*res://intro/export_frame.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=800
+window/stretch/aspect="keep"
 window/stretch/mode="canvas_items"
 
 [editor_overrides]

@@ -59,9 +59,12 @@ func run():
 	await replay_plant()
 
 func play_plant(path: String):
-	p = load(path).instantiate()
-	root.add_child(p)
-	current_scene = p
+	if not path.is_empty():
+		p = load(path).instantiate()
+		root.add_child(p)
+		current_scene = p
+	else:
+		p = current_scene
 	for i in range(12): await process_frame
 	await shot("intro")
 	if movie: await linger(2.0)
