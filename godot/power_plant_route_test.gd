@@ -55,7 +55,11 @@ func shot(label: String):
 	if err != OK: failures += 1
 
 func run():
-	p = load("res://power_plant_run.tscn").instantiate()
+	await play_plant("res://power_plant_run.tscn")
+	await replay_plant()
+
+func play_plant(path: String):
+	p = load(path).instantiate()
 	root.add_child(p)
 	current_scene = p
 	for i in range(12): await process_frame
@@ -114,6 +118,8 @@ func run():
 	expect(p.level_time == final_time, "finish freezes timer")
 	await shot("finish")
 	if movie: await linger(2.0)
+
+func replay_plant():
 	await tap(KEY_ENTER)
 	await process_frame
 	p = current_scene

@@ -1,0 +1,126 @@
+extends "res://power_plant_route_test.gd"
+const Tour = preload("res://three/tour.gd")
+
+func go_next(number: int):
+	await tap(KEY_ENTER)
+	for i in range(5): await process_frame
+	p = current_scene
+	expect(p != null and p.scene_file_path == Tour.SCENES[number-1] and not p.level_started, "arrive on level %d" % number)
+
+func move_to(axis: int, goal: float):
+	if absf(p.hero.position[axis]-goal) > 0.052: await walk(axis,goal)
+
+func load_test_stage(number: int):
+	p = load(Tour.SCENES[number-1]).instantiate()
+	root.add_child(p)
+	current_scene = p
+	for i in range(8): await process_frame
+
+func leap_to(z: float):
+	Input.action_press("ui_up")
+	await tap(KEY_J)
+	await wait_for(func(): return p.hero.position.z <= z,1.5)
+	Input.action_release("ui_up")
+	await linger(0.22)
+
+func alley():
+	await shot("alley-title")
+	if movie: await linger(1.6)
+	await tap(KEY_ENTER)
+	await tap(KEY_2)
+	await move_to(2,12.47)
+	await tap(KEY_SPACE)
+	expect(p.step == 1, "shutters smashed")
+	await move_to(2,8.33)
+	await leap_to(6.11)
+	expect(p.hero.position.z<6.6 and p.on_ground, "first crossing")
+	await move_to(0,-2.45)
+	await move_to(2,3.65)
+	await tap(KEY_1)
+	await shot("bank")
+	if movie: await linger(0.45)
+	await tap(KEY_SPACE)
+	expect(await wait_for(func(): return p.step==2,3.0), "two levers and the bank")
+	if failures>0: return
+	await move_to(0,-3.0)
+	await move_to(2,-3.31)
+	await wait_for(func(): return p.steam_clock < 1.12,3.8)
+	await shot("bridge")
+	await move_to(2,-7.66)
+	await leap_to(-9.82)
+	expect(p.step==3 and p.on_ground,"bridge to courier checkpoint")
+	await move_to(2,-10.36)
+	await leap_to(-12.59)
+	if bonus:
+		await move_to(0,0.84)
+		expect(p.secret_found,"alley fuse")
+		await move_to(0,-3.0)
+	await move_to(2,-14.42)
+	Input.action_press("ui_up")
+	await wait_for(func(): return p.level_finished,1.0)
+	Input.action_release("ui_up")
+	expect(p.level_finished and p.damage_count==0, "alley cleared")
+	await shot("alley-finish")
+	if movie: await linger(1.5)
+
+func rush():
+	await shot("rush-title")
+	if movie: await linger(1.6)
+	await tap(KEY_ENTER)
+	await tap(KEY_6)
+	await move_to(0,3.76)
+	await move_to(2,10.1)
+	await shot("magnet")
+	if movie: await linger(0.5)
+	await tap(KEY_SPACE)
+	expect(await wait_for(func(): return p.step == 1, 2.4),"counterweight docked")
+	if failures: return
+	await move_to(0,2.0)
+	await move_to(2,5.15)
+	expect(p.riding and p.step==2,"tram boarded")
+	if not p.riding: return
+	await wait_for(func(): return p.hero.position.z-p.BEAM < 0.99,4)
+	await tap(KEY_J)
+	await linger(0.24)
+	await shot("tram")
+	expect(await wait_for(func(): return p.docked and p.cleared_beam,4.2),"jumped the beam and docked")
+	if failures: return
+	await move_to(2,-7.14)
+	expect(p.step==3,"station checkpoint")
+	if bonus:
+		await move_to(0,4.3)
+		await move_to(2,-9.08)
+		expect(p.secret_found,"morning fuse")
+	await move_to(0,-2.55)
+	await move_to(2,-9.75)
+	await leap_to(-12.0)
+	expect(p.hero.position.z < -11.45 and p.on_ground, "final gap")
+	await shot("clock")
+	Input.action_press("ui_up")
+	await wait_for(func(): return p.level_finished,2.0)
+	Input.action_release("ui_up")
+	expect(p.level_finished and p.damage_count==0,"Morning Rush cleared")
+	await shot("trilogy-finish")
+	if movie: await linger(2.15)
+
+func run():
+	var args := OS.get_cmdline_user_args()
+	var full := not ("--rush" in args or "--alley" in args)
+	if full:
+		await play_plant(Tour.SCENES[0])
+		if failures==0: await go_next(2)
+	elif "--rush" in args: await load_test_stage(3)
+	else: await load_test_stage(2)
+	if failures==0 and p.scene_file_path==Tour.SCENES[1]:
+		await alley()
+		if failures==0: await go_next(3)
+	if failures==0: await rush()
+	if failures==0:
+		var results: Dictionary = get_meta(Tour.KEY,{})
+		expect(results.has(3) and (not full or results.size()==3 and p.finish_text.text.contains("ALL THREE")), "correct summary")
+		if bonus and full: expect(p.finish_text.text.contains("3 / 3 fuses"),"all fuses")
+		print("RESULTS=",results)
+		await go_next(1)
+		expect(not has_meta(Tour.KEY), "fresh tour clears only session totals")
+	print("TOUR_FAILURES=",failures)
+	quit(1 if failures else 0)
