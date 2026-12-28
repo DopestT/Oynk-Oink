@@ -16,7 +16,7 @@ var clean := 0
 var volume := 2
 var place := 0
 var total := 0
-var music := AudioStreamPlayer.new()
+var music: AudioStreamPlayer
 var pause_key: Button
 var overlay: Panel
 var music_button: Button
@@ -37,6 +37,7 @@ func boot():
 	if OS.has_feature("editor") and not OS.get_environment("OINK_TEST_PROFILE").is_empty():
 		path = OS.get_environment("OINK_TEST_PROFILE")
 	load_records()
+	music = AudioStreamPlayer.new()
 	add_child(music)
 	get_window().min_size = Vector2i(800,500)
 	pause_key = D.button(self,Rect2(974,84,132,42),"Esc   Menu",pause_toggle)
@@ -159,7 +160,10 @@ func tune(index: int):
 	if last_tune==index or DisplayServer.get_name()=="headless" or not ResourceLoader.exists(song): return
 	last_tune = index
 	music.stream = load(song)
-	if music.stream is AudioStreamWAV: music.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	if music.stream is AudioStreamWAV:
+		var wav := music.stream as AudioStreamWAV
+		wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	music.volume_db = -60
 	music.play()
 	gain()
@@ -167,10 +171,10 @@ func tune(index: int):
 func gain():
 	last_gain = [-80.0,-22.0,-13.0][volume]
 	if overlay.visible: last_gain -= 9.0
-	if volume==0: music.volume_db = -80.0
+	if volume==0 and music: music.volume_db = -80.0
 
 func _process(dt):
-	if not active or not music.playing: return
+	if not active or not music or not music.playing: return
 	music.volume_db = move_toward(music.volume_db,last_gain,dt*64.0)
 
 func music_text() -> String:

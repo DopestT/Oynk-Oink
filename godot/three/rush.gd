@@ -4,6 +4,12 @@ const BOARD := 5.15
 const STOP := -4.05
 const BEAM := 0.35
 const SPEED := 2.55
+# Begin the prompt just before takeoff. A press during that short lead
+# is held until the whole beam fits inside the safe part of the jump arc.
+const JUMP_CUE := 1.65
+const TAKEOFF := 1.08
+var pending_rail_jump := false
+var cue_played := false
 var tram := AnimatableBody3D.new()
 var magnet_pad: MeshInstance3D
 var warning_label: Label3D
@@ -94,6 +100,17 @@ func after_action():
 func reset_mechanism():
 	approaching = false
 
+func reset_movement_input():
+	super.reset_movement_input()
+	pending_rail_jump = false
+
+func request_jump():
+	var gap := hero.position.z - BEAM
+	if riding and on_ground and not cleared_beam and gap>TAKEOFF and gap<=JUMP_CUE:
+		pending_rail_jump = true
+		return
+	super.request_jump()
+
 func recover_course():
 	if step != 2: return
 	# The player can always board again, even after falling behind the tram.
@@ -101,6 +118,8 @@ func recover_course():
 	riding = false
 	docked = false
 	cleared_beam = false
+	cue_played = false
+	pending_rail_jump = false
 	launch_in = 0
 	tram.position.z = BOARD
 	beam.show()
@@ -125,6 +144,12 @@ func tick_course(dt: float):
 	# Carry the tram’s forward motion through the jump while preserving lateral control.
 	if riding:
 		walker.position.z += dz
+	if pending_rail_jump:
+		if not riding or not on_ground or cleared_beam:
+			pending_rail_jump = false
+		elif walker.position.z-BEAM <= TAKEOFF:
+			pending_rail_jump = false
+			super.request_jump()
 	if not docked and next <= STOP:
 		docked = true
 		tell("Docked   /   Step onto the blue platform")
@@ -149,9 +174,12 @@ func after_move():
 		tell("Board again when ready")
 		return
 	var gap := pos.z - BEAM
-	if gap < 1.65 and not cleared_beam:
+	if gap <= JUMP_CUE and not cleared_beam and not cue_played and riding:
+		cue_played = true
 		warning_label.text = "JUMP   J"
-	if absf(gap)<0.29 and pos.y<0.59:
+		warning_label.modulate = City.GOLD
+		cues.cue("ready")
+	if not cleared_beam and absf(gap)<0.29 and pos.y<0.59:
 		die("Live rail",true)
 		return
 	if not cleared_beam and gap < -0.34 and over_tram:
@@ -183,6 +211,7 @@ func hint() -> String:
 	if step==2:
 		if docked: return "Walk forward onto the blue platform."
 		if cleared_beam: return "Stay aboard until the tram docks."
-		if hero.position.z-BEAM < 1.3: return "Jump now!   /   J"
+		if pending_rail_jump or jumping: return "Keep your balance and stay on the tram."
+		if hero.position.z-BEAM <= JUMP_CUE: return "Jump now!   /   J"
 		return "Ride hands-free. Jump just before the red beam."
 	return "Go left to the arrows. Jump the gap to the clock."

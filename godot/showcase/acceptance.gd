@@ -94,7 +94,6 @@ func run():
 	reader.best = [0,0,0]
 	reader.load_records()
 	verify(reader.best==app.best and reader.generation==app.generation,"recover after interrupted write")
-	reader.music.free()
 	reader.free()
 	await click(current_scene.rows[2])
 	await frames(12)

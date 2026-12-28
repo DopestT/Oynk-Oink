@@ -1,4 +1,5 @@
 extends "res://three/course.gd"
+const MARK := Vector3(-2.45,0,3.65)
 const PAD := Vector3(1.9,0.4,0.38)
 var sign_label: Label3D
 var barricade := StaticBody3D.new()
@@ -44,7 +45,7 @@ func build_course():
 		city.block(city,Vector3(-0.96+i*0.435,0.022,3.65),Vector3(0.27,0.035,0.088),City.MILK,true)
 		city.block(city,Vector3(1.9,0.022,0.68+i*0.435),Vector3(0.088,0.035,0.27),City.MILK,true)
 	city.block(city,Vector3(2.24,0.23,3.98),Vector3(1.86,0.45,0.21),City.GOLD).rotation.y = PI/4
-	city.rim(city,Vector3(-2.45,0.045,3.65),0.50,City.MINT)
+	city.rim(city,MARK+Vector3.UP*0.045,0.50,City.MINT)
 	city.arrows(Vector3(-2.45,0,3.65),-PI/2,City.MINT)
 	city.signboard(city,Vector3(0.48,0.4,3.02),"I",31,City.MILK)
 	city.signboard(city,Vector3(1.9,0.45,-0.27),"II",31,City.MILK)
@@ -68,8 +69,21 @@ func begin_level():
 	super.begin_level()
 	sign_label.show()
 
+func lined_up() -> bool:
+	return step==1 and on_ground and hero.position.distance_to(MARK)<0.45 \
+		and practice_ball.position.distance_to(home)<0.12 and practice_ball.linear_velocity.length()<0.3
+
+func play_action():
+	# Only assist a fresh, stationary ball from the marked kick zone. Other shots
+	# keep their actual angle and must still pass both physical receivers.
+	var guided := selected==0 and lined_up() and respawn_delay<=0 and not level_finished
+	super.play_action()
+	if guided:
+		hero.rotation.y = PI/2
+		practice_ball.linear_velocity = Vector3(5.25,1.55,0)
+
 func after_action():
-	if step==0 and selected==1 and absf(hero.position.z-11.25)<1.95:
+	if step==0 and selected==1 and absf(hero.position.x)<3.35 and absf(hero.position.z-11.25)<1.95 and hero.position.y>=-0.05:
 		barricade.hide()
 		barricade.collision_layer = 0
 		step = 1
@@ -136,7 +150,9 @@ func hint() -> String:
 	if step==1:
 		if hero.position.z>7.6: return "Keep moving forward. Jump (J) at the white edge."
 		if banked: return "Watch the copper bank turn the ball."
-		if hero.position.distance_to(Vector3(-2.45,0,3.65))<0.45:
+		if practice_ball.position.distance_to(home)>0.12 and practice_ball.linear_velocity.length()<0.3:
+			return "Press B to reset the ball and line up again."
+		if lined_up():
 			return "Kick right with Oynk (1) and Space."
 		return "Stand on the mint circle left of the ball. B resets it."
 	if step==2:
