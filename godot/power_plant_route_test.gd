@@ -4,6 +4,14 @@ extends SceneTree
 var p
 var capture := OS.get_environment("PLANT_CAPTURE")
 var failures := 0
+var bonus := "--bonus" in OS.get_cmdline_user_args()
+var movie := "--demo" in OS.get_cmdline_user_args()
+
+func linger(seconds: float):
+	var elapsed := 0.0
+	while elapsed < seconds:
+		await process_frame
+		elapsed += maxf(p.get_process_delta_time(), 0.001)
 
 func _initialize():
 	call_deferred("run")
@@ -52,13 +60,26 @@ func run():
 	current_scene = p
 	for i in range(12): await process_frame
 	await shot("intro")
+	if movie: await linger(2.0)
 	expect(p.level_time == 0 and p.start_card.visible, "title waits for input")
 	await tap(KEY_ENTER)
 	await tap(KEY_3)
 	expect(p.level_started and p.selected == 2, "Glitch selected")
 	await shot("spawn")
-	await walk(0, 3.0)
-	await walk(2, 2.1)
+	if bonus:
+		await walk(0, 8.0)
+		await walk(2, 1.0)
+		expect(p.respawn == Vector3(8,0,1), "save east checkpoint")
+		await walk(0, 11.1)
+		await walk(2, 6.5)
+		await walk(0, 8.0)
+		expect(p.secret_found and p.damage_count == 0, "recover fuse beyond patrol")
+		await shot("fuse")
+		await walk(0, 3.0)
+		await walk(2, 3.9)
+	else:
+		await walk(0, 3.0)
+		await walk(2, 2.1)
 	await tap(KEY_SPACE)
 	expect(p.powered, "generator on")
 	await tap(KEY_1)
@@ -69,7 +90,7 @@ func run():
 	expect(await wait_for(func(): return p.circuit_latched, 3), "one kick latches plate")
 	await walk(0, -7.0)
 	await walk(2, -3.45)
-	await wait_for(func(): return fmod(p.elevator_clock, 8.0) >= 7.35 or fmod(p.elevator_clock, 8.0) < 0.1, 8.1)
+	await wait_for(func(): return fmod(p.elevator_clock, 8.0) >= 7.05 or fmod(p.elevator_clock, 8.0) < 0.55, 8.1)
 	await tap(KEY_J)
 	await walk(2, -5.0)
 	expect(await wait_for(func(): return p.elevator_riding, 1.2), "land on lift")
@@ -78,15 +99,21 @@ func run():
 	await walk(0, 0.0)
 	await walk(2, 6.0)
 	await shot("exit")
-	await walk(2, 9.53)
+	# Walk until the player actually crosses the finish trigger. A fixed tolerance
+	# can release Down just short of the gate on frames that end at z = 9.49.
+	Input.action_press("ui_down")
+	await wait_for(func(): return p.level_finished, 2.0)
+	Input.action_release("ui_down")
+	await process_frame
 	expect(p.level_finished and p.finish_card.visible and p.damage_count == 0, "clean finish")
 	var final_time: float = p.level_time
 	for i in range(10): await process_frame
 	expect(p.level_time == final_time, "finish freezes timer")
 	await shot("finish")
+	if movie: await linger(2.0)
 	await tap(KEY_ENTER)
 	await process_frame
 	p = current_scene
-	expect(p.start_card.visible and not p.level_started and not p.powered and not p.circuit_latched and not p.upper_relay and p.energy_tokens == 10, "replay resets level")
+	expect(p.start_card.visible and not p.level_started and not p.powered and not p.circuit_latched and not p.upper_relay and p.energy_tokens == 10 and not p.secret_found, "replay resets level")
 	print("ROUTE_FAILURES=", failures)
 	quit(1 if failures else 0)
