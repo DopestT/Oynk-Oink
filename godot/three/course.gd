@@ -138,7 +138,7 @@ func play_action():
 	if not level_started or level_finished or respawn_delay > 0: return
 	var delta_ball := practice_ball.position - hero.position
 	if selected in [0,1] and delta_ball.length() < 2.5:
-		hero.rotation.y = atan2(delta_ball.x,delta_ball.z)
+		action_facing = delta_ball.slide(Vector3.UP)
 	super.play_action()
 	if selected in [0,1,3,4,5] and delta_ball.length() < 2.5:
 		fx.fire(practice_ball.position,8,1.35)

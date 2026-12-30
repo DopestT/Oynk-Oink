@@ -92,6 +92,23 @@ func run():
 		verify(tucked and stage.grounded and stage.hero.scale.is_equal_approx(Vector3.ONE),name+" jump pose and landing")
 		print("%s walk %.3f sprint %.3f contacts %d max_slip %.5f stop %.3f tuck %s" % [name,walked,sprint,samples,slip,stop,tucked])
 		phase = ""
+		if i in [0,1]:
+			# Stop at right angles to the ball, kick, then steer out of the turn.
+			var start_yaw: float = stage.hero.rotation.y
+			stage.practice_ball.position = stage.hero.position + Vector3(1.4,0.4,0)
+			stage.practice_ball.linear_velocity = Vector3.ZERO
+			stage.play_action()
+			verify(absf(angle_difference(start_yaw,stage.hero.rotation.y)) < 0.001,name+" no snap on input")
+			await frames(1)
+			var step := absf(angle_difference(start_yaw,stage.hero.rotation.y))
+			verify(step > 0.01 and step <= 19.5/hz + 0.001,name+" bounded kick turn")
+			await frames(roundi(hz*0.23)-1)
+			verify(absf(angle_difference(PI/2,stage.hero.rotation.y)) < 0.02,name+" faces shot")
+			verify(stage.practice_ball.position.x > stage.hero.position.x + 1.6,name+" impulse still fires")
+			stage.touch_dir = Vector2.UP
+			await frames(roundi(hz*0.22))
+			verify(absf(angle_difference(PI,stage.hero.rotation.y)) < 0.04,name+" can steer out")
+			stage.touch_dir = Vector2.ZERO
 		stage.queue_free()
 		await frames(2)
 	print("MOTION_FAILURES=",failures)

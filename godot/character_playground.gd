@@ -6,6 +6,7 @@ const CrewMotion = preload("res://crew_motion.gd")
 var gait: CrewMotion
 var move_velocity := Vector3.ZERO
 var turn_rate := 0.0
+var action_facing := Vector3.ZERO
 var hero: Node3D
 var anim: AnimationPlayer
 var camera: Camera3D
@@ -181,9 +182,14 @@ func travel(delta: float):
 	move_velocity = along.move_toward(goal,rate*delta) + across.move_toward(Vector3.ZERO,BRAKE*delta)
 	hero.position.x = clampf(hero.position.x,-18,18)
 	hero.position.z = clampf(hero.position.z,-18,18)
+	# Keep the impulse immediate. Turn towards the original shot direction
+	# with the walking turn limit, and give steering priority on the next input.
+	if goal.length_squared() > 0.01 or action_time <= 0.0:
+		action_facing = Vector3.ZERO
+	var facing := goal if action_facing.is_zero_approx() else action_facing
 	turn_rate = 0.0
-	if goal.length_squared()>0.01:
-		var diff := angle_difference(hero.rotation.y,atan2(goal.x,goal.z))
+	if facing.length_squared()>0.01:
+		var diff := angle_difference(hero.rotation.y,atan2(facing.x,facing.z))
 		var angle := clampf(diff*(1.0-exp(-27.0*delta)),-19.5*delta,19.5*delta)
 		hero.rotation.y += angle
 		turn_rate = angle/maxf(0.001,delta)
@@ -210,6 +216,7 @@ func _process(delta):
 
 func reset_movement_input():
 	move_velocity = Vector3.ZERO
+	action_facing = Vector3.ZERO
 	turn_rate = 0.0
 	touch_dir = Vector2.ZERO
 	sprint_enabled = false

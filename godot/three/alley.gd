@@ -79,7 +79,7 @@ func play_action():
 	var guided := selected==0 and lined_up() and respawn_delay<=0 and not level_finished
 	super.play_action()
 	if guided:
-		hero.rotation.y = PI/2
+		action_facing = Vector3.RIGHT
 		practice_ball.linear_velocity = Vector3(5.25,1.55,0)
 
 func after_action():

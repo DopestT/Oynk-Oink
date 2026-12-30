@@ -194,7 +194,7 @@ func play_action():
 	var was_powered := powered
 	var delta_ball := practice_ball.position - hero.position
 	if selected in [0,1] and delta_ball.length() < 2.5 and delta_ball.slide(Vector3.UP).length() > 0.1:
-		hero.rotation.y = atan2(delta_ball.x, delta_ball.z)
+		action_facing = delta_ball.slide(Vector3.UP)
 	super.play_action()
 	if powered and not was_powered:
 		sparks.fire(terminal.position, 21, 2.5, true)
