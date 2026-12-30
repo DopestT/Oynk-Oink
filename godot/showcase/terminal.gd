@@ -62,14 +62,14 @@ func build_set():
 	env.background_color = Color("ffa990") if prize else Color("302a55")
 	env.fog_light_color = Color("ffae82") if prize else Color("653a78")
 	env.fog_density = 0.021
-	env.ambient_light_energy = 0.78
+	env.ambient_light_energy = 0.64
 	key.rotation_degrees = Vector3(-39,33,0)
-	key.light_energy = 0.85
+	key.light_energy = 0.71
 	var glow := OmniLight3D.new()
 	add_child(glow)
 	glow.position = SPOT+Vector3(2,2.5,-1.6)
 	glow.light_color = Color("8df6ff")
-	glow.light_energy = 5.7
+	glow.light_energy = 2.3
 	glow.omni_range = 5
 	add_child(cam)
 	cam.current = true
@@ -173,14 +173,14 @@ func draw_map():
 	play.name = "Play"
 	focus(director.next_level()-1)
 	D.button(ui,Rect2(59,714,99,45),"Quit",director.close_game)
-	D.label(ui,Vector2(181,725),"↑ ↓    Select       Return    Play       Esc    Menu" if director.stored else "Could not save. Records are in memory.",15,D.LILAC,0.47)
+	D.label(ui,Vector2(181,725),"↑ ↓    Select      Return    Play      T    Touch pad" if director.stored else "Could not save. Records are in memory.",15,D.LILAC,0.47)
 	D.button(ui,Rect2(718,664,64,62),"‹",cycle.bind(-1),D.NIGHT,32)
 	D.button(ui,Rect2(1156,664,64,62),"›",cycle.bind(1),D.NIGHT,32)
 	singer = D.button(ui,Rect2(792,664,354,62),"",preview,D.NIGHT,21)
 	singer.name = "Signature"
 	for i in range(8):
-		dots.append(D.panel(ui,Rect2(837+34*i,742,25,5),D.LILAC,3))
-	D.label(ui,Vector2(810,761),"← →    Crew       Space    Preview ability",15,D.PAPER,0.55).add_theme_constant_override("outline_size",5)
+		dots.append(D.panel(ui,Rect2(837+34*i,736,25,5),D.LILAC,3))
+	D.label(ui,Vector2(816,748),"← →    Crew      Space    Preview ability",15,D.PAPER,0.55).add_theme_constant_override("outline_size",5)
 
 func focus(i: int):
 	index = posmod(i,3)

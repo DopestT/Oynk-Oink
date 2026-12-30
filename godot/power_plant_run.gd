@@ -161,6 +161,7 @@ func reset_ball():
 
 func reset_movement_input():
 	super.reset_movement_input()
+	if is_instance_valid(hud.pad): hud.pad.clear()
 	jump_queue = 0.0
 	ledge_grace = 0.0
 
@@ -216,8 +217,7 @@ func check_hazard():
 func frame_player(delta: float, snap: bool):
 	var target := hero.position
 	target.y = maxf(0.0, hero.position.y - 0.8) * 0.8
-	var input_dir := (Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") + touch_dir).limit_length()
-	target += Vector3(input_dir.x, 0, input_dir.y) * 0.85
+	target += (move_velocity*0.2).limit_length(1.05)
 	if yard.aiming:
 		target += (pressure_pad.position-hero.position).slide(Vector3.UP).limit_length(1.55)
 	if not camera_ready or snap:

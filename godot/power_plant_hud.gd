@@ -17,6 +17,7 @@ var toggle := Button.new()
 var stages: Array[ColorRect] = []
 var selectors: Array[Button] = []
 var control_row: HBoxContainer
+var pad: Control
 var plain := skin(FIELD, 10)
 var accent := skin(MINT, 10)
 var bold := FontVariation.new()
@@ -128,7 +129,11 @@ func build(p):
 	toggle.position = Vector2(dashboard.size.x - 165,84)
 	toggle.size = Vector2(141,42)
 	button_style(toggle)
-	toggle.pressed.connect(func(): set_controls(not control_row.visible))
+	toggle.pressed.connect(toggle_controls)
+	pad = preload("res://showcase/touch_pad.gd").new()
+	pad.level = level
+	dashboard.add_child(pad)
+	pad.hide()
 	var panel: VBoxContainer = p.status.get_parent()
 	p.status.hide()
 	p.energy_label.hide()
@@ -149,9 +154,28 @@ func build(p):
 				selectors.append(b)
 	panel.size = Vector2(1041,101)
 	panel.position = Vector2((dashboard.size.x - 1041) * 0.5, dashboard.size.y - 122)
-	set_controls(DisplayServer.is_touchscreen_available())
+	set_controls(false)
+	if DisplayServer.is_touchscreen_available(): show_pad(true)
+
+func toggle_controls():
+	if DisplayServer.is_touchscreen_available() or pad.visible:
+		show_pad(not pad.visible)
+	else:
+		set_controls(not control_row.visible)
+
+func show_pad(enabled: bool):
+	set_controls(false)
+	pad.visible = enabled
+	if enabled: toggle.text = "Hide controls"
+
+func _unhandled_key_input(event):
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_T and dashboard.visible:
+		show_pad(not pad.visible)
+		get_viewport().set_input_as_handled()
 
 func set_controls(enabled: bool):
+	level.reset_movement_input()
+	pad.hide()
 	control_row.visible = enabled
 	toggle.text = "Hide controls" if enabled else "Controls"
 	var panel: VBoxContainer = level.status.get_parent()

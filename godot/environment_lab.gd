@@ -77,15 +77,19 @@ func _process(delta):
 	if not is_instance_valid(walker): return
 	var was_grounded = grounded
 	var start = hero.position
-	super._process(delta)
+	travel(delta)
 	var desired = hero.position - start
 	jump_speed -= 18.0 * delta
 	var impact_speed = -jump_speed
 	desired.y = jump_speed * delta
 	walker.position = start
-	if was_grounded and on_conveyor(start):
-		desired.x += conveyor_speed * delta
-	walker.move_and_collide(Vector3(desired.x,0,desired.z))
+	var belt: float = conveyor_speed * delta if was_grounded and on_conveyor(start) else 0.0
+	desired.x += belt
+	var wall_hit := walker.move_and_collide(Vector3(desired.x,0,desired.z))
+	if wall_hit and absf(wall_hit.get_normal().y)<0.1:
+		var slide := wall_hit.get_remainder().slide(wall_hit.get_normal())
+		slide.y = 0
+		if not slide.is_zero_approx(): walker.move_and_collide(slide)
 	var hit = walker.move_and_collide(Vector3(0,desired.y,0))
 	grounded = false
 	riding = false
@@ -104,6 +108,7 @@ func _process(delta):
 		landing_elapsed = 0.0
 		landing_strength = clampf(impact_speed / 8.0, 0.0, 1.0)
 		landing_count += 1
+	pose_after_move(delta,hero.position-start-Vector3.RIGHT*belt,grounded,jump_speed)
 	update_landing(delta)
 	check_hazard()
 	update_plant()

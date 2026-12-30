@@ -25,6 +25,7 @@ var fade: Panel
 var dissolve: Tween
 var saved_label: Label
 var hud_prompt: Label
+const Cues = preload("res://power_plant_audio.gd")
 var last_tune := -1
 var last_gain := 100.0
 
@@ -37,6 +38,7 @@ func boot():
 	if OS.has_feature("editor") and not OS.get_environment("OINK_TEST_PROFILE").is_empty():
 		path = OS.get_environment("OINK_TEST_PROFILE")
 	load_records()
+	if DisplayServer.get_name()!="headless": Cues.prepare()
 	music = AudioStreamPlayer.new()
 	add_child(music)
 	get_window().min_size = Vector2i(800,500)
@@ -50,7 +52,7 @@ func boot():
 	var card := D.panel(overlay,Rect2(332,86,616,628),D.NIGHT,28)
 	D.label(card,Vector2(40,31),"O Y N K O P O L I S     /     P I T   S T O P",15,D.PETAL)
 	D.label(card,Vector2(38,59),"Paused",46,D.PAPER,1.4)
-	D.label(card,Vector2(40,138),"Arrows    Move         Shift    Sprint         J    Jump\nSpace    Ability         1–8    Switch          B    Reset ball\nR    Restart              Esc    Resume        F    Full screen",18,D.LILAC,0.28).add_theme_constant_override("line_spacing",9)
+	D.label(card,Vector2(40,138),"Arrows    Move         Shift    Sprint         J    Jump\nSpace    Ability         1–8    Switch          B    Reset ball\nR    Restart          T    Touch pad          F    Full screen",18,D.LILAC,0.28).add_theme_constant_override("line_spacing",9)
 	var resume_button := D.button(card,Rect2(40,265,536,59),"Resume      /      Return",pause_toggle,D.SEA,21)
 	resume_button.name = "Resume"
 	D.button(card,Rect2(40,338,261,54),"Restart level",retry)
@@ -230,7 +232,11 @@ func home(celebrate:=false):
 func retry():
 	if place>0: load_scene(Tour.SCENES[place-1])
 
+func _exit_tree():
+	if is_instance_valid(music): music.stop()
+
 func close_game():
+	if is_instance_valid(music): music.stop()
 	get_tree().quit()
 
 func _input(event):

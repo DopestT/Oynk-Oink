@@ -12,19 +12,22 @@ const CUES := {
 	"hit": [185, 139, 98],
 	"clear": [392, 494, 587, 784, 988, 1175, 1568]
 }
-var streams := {}
+static var streams := {}
 var voice := AudioStreamPlayer.new()
 var accent := AudioStreamPlayer.new()
 
 func _ready():
 	add_child(voice)
 	add_child(accent)
-	if DisplayServer.get_name() == "headless": return
+	if DisplayServer.get_name() != "headless": prepare()
+
+static func prepare():
+	if not streams.is_empty(): return
 	for key in CUES:
 		var step := 0.049 if key in ["jump","pickup"] else (0.109 if key == "clear" else 0.081)
 		streams[key] = make_voice(CUES[key], step)
 
-func make_voice(notes: Array, step: float) -> AudioStreamWAV:
+static func make_voice(notes: Array, step: float) -> AudioStreamWAV:
 	var pcm := PackedByteArray()
 	var count := ceili((notes.size()*step + 0.18) * RATE)
 	pcm.resize(count*2)

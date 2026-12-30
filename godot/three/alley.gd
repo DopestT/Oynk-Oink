@@ -70,7 +70,7 @@ func begin_level():
 	sign_label.show()
 
 func lined_up() -> bool:
-	return step==1 and on_ground and hero.position.distance_to(MARK)<0.45 \
+	return step==1 and on_ground and hero.position.distance_to(MARK)<=0.50 \
 		and practice_ball.position.distance_to(home)<0.12 and practice_ball.linear_velocity.length()<0.3
 
 func play_action():

@@ -1,5 +1,11 @@
 extends Node3D
 const NAMES = ["Oynk","Porkchop","Glitch","Penny","Snort","Truffle","Nibbles","Grumble"]
+const WALK_SPEED := 4.05
+const SPRINT_SPEED := 6.25
+const CrewMotion = preload("res://crew_motion.gd")
+var gait: CrewMotion
+var move_velocity := Vector3.ZERO
+var turn_rate := 0.0
 var hero: Node3D
 var anim: AnimationPlayer
 var camera: Camera3D
@@ -103,6 +109,7 @@ func _ready():
 	select_hero(0)
 func select_hero(i: int):
 	reset_movement_input()
+	var yaw := hero.rotation.y if is_instance_valid(hero) else 0.0
 	var pos = hero.position if is_instance_valid(hero) else Vector3.ZERO
 	if is_instance_valid(hero):
 		hero.queue_free()
@@ -110,7 +117,11 @@ func select_hero(i: int):
 	hero = load("res://art/%s.glb" % NAMES[i]).instantiate()
 	add_child(hero)
 	hero.position = pos
+	hero.rotation.y = yaw
 	anim = hero.find_child("AnimationPlayer",true,false) as AnimationPlayer
+	var rig := hero.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
+	gait = CrewMotion.new()
+	gait.bind(rig,anim,i)
 	action_time = 0
 	status.text = NAMES[i] + " | Arrows: move | Shift: sprint | Space: action"
 	play_loop("Idle")
@@ -118,6 +129,7 @@ func play_loop(clip: String):
 	if anim and anim.has_animation(clip) and anim.current_animation != clip:
 		anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 		anim.play(clip,0.12)
+		if clip=="Walk" and gait: anim.seek(gait.phase*anim.current_animation_length,false)
 func play_action():
 	if not anim: return
 	anim.speed_scale = 1.0
@@ -149,28 +161,56 @@ func play_action():
 func _unhandled_key_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		play_action()
-func _process(delta):
-	if not is_instance_valid(hero): return
-	var d = Input.get_vector("ui_left","ui_right","ui_up","ui_down") + touch_dir
-	d = d.limit_length()
-	var moving = Vector3(d.x,0,d.y)
-	var running = sprint_enabled or Input.is_physical_key_pressed(KEY_SHIFT)
-	hero.position += moving * (5.4 if running else 3.0) * delta
+# Integral of a constant-rate change followed by constant velocity.
+func ramp_distance(v: Vector3, goal: Vector3, rate: float, dt: float) -> Vector3:
+	var time := minf(dt,v.distance_to(goal)/rate)
+	return (v+v.move_toward(goal,rate*dt))*0.5*time + goal*(dt-time)
+
+func travel(delta: float):
+	var axis := (Input.get_vector("ui_left","ui_right","ui_up","ui_down")+touch_dir).limit_length()
+	var sprinting := sprint_enabled or Input.is_physical_key_pressed(KEY_SHIFT)
+	var goal := Vector3(axis.x,0,axis.y)*(SPRINT_SPEED if sprinting else WALK_SPEED)
+	# Brake sideways independently. Turning a corner must not carry the
+	# old heading into the next platform, even at high render rates.
+	var axis3 := goal.normalized()
+	var along := axis3*move_velocity.dot(axis3)
+	var across := move_velocity-along
+	var rate := 76.0 if goal.dot(along)<0 else (55.0 if goal.length()<along.length() else 36.0)
+	const BRAKE := 135.0
+	hero.position += ramp_distance(along,goal,rate,delta) + ramp_distance(across,Vector3.ZERO,BRAKE,delta)
+	move_velocity = along.move_toward(goal,rate*delta) + across.move_toward(Vector3.ZERO,BRAKE*delta)
 	hero.position.x = clampf(hero.position.x,-18,18)
 	hero.position.z = clampf(hero.position.z,-18,18)
-	if moving.length() > 0.05:
-		hero.rotation.y = lerp_angle(hero.rotation.y,atan2(moving.x,moving.z),minf(delta*12,1))
-	action_time = maxf(0,action_time-delta)
-	if action_time == 0:
-		var clip = "Idle"
-		if moving.length() > 0.05:
-			clip = "Run" if running and anim.has_animation("Run") else "Walk"
-		play_loop(clip)
-		anim.speed_scale = 1.65 if running and clip == "Walk" else 1.0
+	turn_rate = 0.0
+	if goal.length_squared()>0.01:
+		var diff := angle_difference(hero.rotation.y,atan2(goal.x,goal.z))
+		var angle := clampf(diff*(1.0-exp(-27.0*delta)),-19.5*delta,19.5*delta)
+		hero.rotation.y += angle
+		turn_rate = angle/maxf(0.001,delta)
+
+func pose_after_move(delta: float, distance: Vector3, floor_contact: bool, vertical: float):
+	var speed := minf(SPRINT_SPEED, Vector2(distance.x,distance.z).length()/maxf(delta,0.001))
+	action_time = maxf(0.0,action_time-delta)
+	if action_time<=0:
+		var walking := speed>0.06 and floor_contact and not move_velocity.is_zero_approx()
+		play_loop("Walk" if walking else "Idle")
+		anim.speed_scale = 1.0
+	if gait:
+		gait.sample(delta,speed,turn_rate,floor_contact,vertical,action_time>0,WALK_SPEED,SPRINT_SPEED)
+		if action_time<=0 and anim.current_animation=="Walk":
+			anim.speed_scale = speed*anim.current_animation_length/gait.reach
+
+func _process(delta):
+	if not is_instance_valid(hero): return
+	var origin := hero.position
+	travel(delta)
+	pose_after_move(delta,hero.position-origin,true,0)
 	camera.position = hero.position + Vector3(0,4,7)
 	camera.look_at(hero.position+Vector3(0,0.8,0))
 
 func reset_movement_input():
+	move_velocity = Vector3.ZERO
+	turn_rate = 0.0
 	touch_dir = Vector2.ZERO
 	sprint_enabled = false
 	if is_instance_valid(sprint_button):

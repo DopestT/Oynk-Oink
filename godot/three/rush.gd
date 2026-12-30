@@ -204,7 +204,7 @@ func target() -> Vector3:
 
 func hint() -> String:
 	if step==0:
-		if hero.position.distance_to(Vector3(3.76,0,10.1))<0.56:
+		if hero.position.distance_to(Vector3(3.76,0,10.1))<=0.66:
 			return "Truffle (6)   /   Press Space to pull the ball right."
 		return "Stand on the mint magnet circle. B resets the ball."
 	if step==1: return "Walk onto the gold tram. Stop inside its ring."

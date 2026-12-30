@@ -17,7 +17,7 @@ if not (cache_source / ".godot/imported").is_dir():
 sandbox.mkdir(parents=True)
 shutil.copytree(cache_source / ".godot", sandbox / ".godot")
 shutil.copytree(cache_source / "art", sandbox / "art")
-for name in ["character_playground.gd", "character_playground.tscn"]:
+for name in ["character_playground.gd", "crew_motion.gd", "character_playground.tscn"]:
     shutil.copy2(repo / "godot" / name, sandbox / name)
 shutil.copy2(repo / "tests/playground_input_qa.gd", sandbox)
 (sandbox / "project.godot").write_text(

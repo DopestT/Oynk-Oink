@@ -113,6 +113,7 @@ func begin_level():
 
 func reset_movement_input():
 	super.reset_movement_input()
+	if is_instance_valid(hud.pad): hud.pad.clear()
 	grace = 0
 	buffered = 0
 
@@ -206,7 +207,7 @@ func _physics_process(dt):
 	var before := walker.position
 	hero.position = before
 	# Inherit the existing movement curve and directional animation.
-	super._process(dt)
+	travel(dt)
 	var run := (hero.position-before) / float(dt)
 	walker.velocity.x = run.x
 	walker.velocity.z = run.z
@@ -227,6 +228,7 @@ func _physics_process(dt):
 	if grounded: jumping = false
 	on_ground = grounded
 	hero.position = walker.position
+	pose_after_move(dt,hero.position-before,on_ground,walker.velocity.y)
 	landing = maxf(0,landing-dt)
 	var weight := sin(PI*landing/0.21)*0.068
 	hero.scale = Vector3(1+weight*0.4,1-weight,1+weight*0.4)
@@ -257,6 +259,7 @@ func _physics_process(dt):
 
 func frame(dt: float, snap: bool):
 	var dest := Vector3(hero.position.x*0.88, maxf(0,hero.position.y-0.7)*0.46, hero.position.z-1.22)
+	dest += Vector3(move_velocity.x*0.085,0,move_velocity.z*0.065)
 	camera_goal = dest if snap else camera_goal.lerp(dest,1.0-exp(-10.0*dt))
 	camera.position = camera_goal + Vector3(0,6.3,7.2)
 	camera.look_at(camera_goal+Vector3.UP*0.33)
