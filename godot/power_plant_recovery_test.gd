@@ -104,6 +104,19 @@ func test():
 	var energy: int = p.energy_tokens
 	for i in range(4): p._process(dt)
 	check(p.secret_found and p.energy_tokens == energy + 10 and not p.yard.secret.visible, "fuse rewards once")
+
+	# Recover in the main lane even on a run that took the fuse detour first.
+	p.recovery_left = 0.0
+	put(Vector3(0,0,0.8))
+	p.practice_ball.freeze = true
+	p.practice_ball.position = Vector3(0,0.4,6)
+	p._physics_process(dt)
+	p._process(dt)
+	check(p.circuit_latched and p.respawn == Vector3(0,0,0.8), "plate advances the east checkpoint")
+	put(Vector3(8,0,4))
+	p.hazard_clock = 2.0
+	p._process(dt)
+	check(p.hero.position == Vector3(0,0,0.8) and p.walker.position == p.hero.position and p.circuit_latched and p.secret_found, "live floor returns bonus route to centre with fuse and plate intact")
 	p.finish_level()
 	var before: Vector3 = p.practice_ball.position
 	p.request_jump()

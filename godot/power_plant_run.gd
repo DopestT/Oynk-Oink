@@ -129,11 +129,9 @@ func _process(delta):
 	if circuit_latched and not prior_latch:
 		cues.cue("plate")
 		sparks.fire(pressure_pad.position, 16, 2.0, true)
-		if respawn == Vector3.ZERO:
-			respawn = Vector3(0, 0, 0.8)
-			tell("Plate locked  •  Checkpoint saved")
-		else:
-			tell("Plate locked")
+		# Advance the recovery point even after a detour to the east fuse.
+		respawn = Vector3(0, 0, 0.8)
+		tell("Plate locked  •  Checkpoint saved")
 	if practice_ball.position.y < -1.5 or absf(practice_ball.position.x) > 18.0 or absf(practice_ball.position.z) > 18.0:
 		reset_ball()
 	frame_player(delta, prior_damage != damage_count)

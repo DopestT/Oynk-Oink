@@ -38,7 +38,7 @@ if __name__ == "__main__":
     print(f"Godot logs in {log_dir}")
     runs = [run(log_dir, script.name) for script in sorted(game.glob("*_audit.gd"))]
     runs.append(run(log_dir, "power_plant_playthrough.gd", marker="DONE=true"))
-    runs.append(run(log_dir, "power_plant_recovery_test.gd", marker="RECOVERY_CHECKS=27 FAILURES=0"))
+    runs.append(run(log_dir, "power_plant_recovery_test.gd", marker="RECOVERY_CHECKS=29 FAILURES=0"))
     for bonus in (False, True):
         for fps in (30, 60, 120):
             runs.append(run(log_dir, "power_plant_route_test.gd", fps, bonus, "ROUTE_FAILURES=0"))
