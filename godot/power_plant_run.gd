@@ -7,6 +7,8 @@ extends "res://environment_lab.gd"
 const BALL_HOME := Vector3(0, 0.5, 2)
 const BUFFER := 0.11
 const GRACE := 0.09
+const WARNING_TIME := 0.78
+var warning_played := false
 var hud := preload("res://power_plant_hud.gd").new()
 var cues := preload("res://power_plant_audio.gd").new()
 var jump_queue := 0.0
@@ -46,6 +48,7 @@ func _ready():
 	add_child(exit_sign)
 	add_child(yard)
 	yard.build(self)
+	yard.advance_patrol(0.0)
 	yard.tick(0.0)
 	add_child(sparks)
 	add_child(strike)
@@ -94,7 +97,7 @@ func _process(delta):
 	var prior_tokens := energy_tokens
 	var prior_checkpoint := respawn
 	recovery_left = maxf(0, recovery_left - delta)
-	yard.tick(level_time)
+	yard.advance_patrol(level_time)
 	jump_queue = maxf(0.0, jump_queue - delta)
 	ledge_grace = maxf(0.0, ledge_grace - delta)
 	notice_left = maxf(0.0, notice_left - delta)
@@ -111,6 +114,7 @@ func _process(delta):
 		tell("Back at checkpoint" if respawn != Vector3.ZERO else "Back at the start")
 		sparks.fire(hero.position, 16, 2.0, true)
 	elif prior_checkpoint != respawn:
+		cues.cue("checkpoint")
 		tell("Checkpoint saved")
 	if not secret_found and hero.position.distance_to(yard.secret.position) < 1.05:
 		secret_found = true
@@ -134,6 +138,13 @@ func _process(delta):
 		tell("Plate locked  •  Checkpoint saved")
 	if practice_ball.position.y < -1.5 or absf(practice_ball.position.x) > 18.0 or absf(practice_ball.position.z) > 18.0:
 		reset_ball()
+	# The hazard clock stops with the level. Sound once per charge, even on re-entry.
+	if hazard_seconds_left() > WARNING_TIME or hazard_active():
+		warning_played = false
+	elif not warning_played and near_grid():
+		cues.cue("warning")
+		warning_played = true
+	yard.tick(level_time)
 	frame_player(delta, prior_damage != damage_count)
 	sparks.tick(delta)
 	strike.tick(delta, false)
@@ -232,6 +243,18 @@ func frame_player(delta: float, snap: bool):
 			part.visible = not (gate_unlocked() and puzzle_gate.position.y > 2.65)
 	exit_indicator.visible = camera.position.z < 7.5
 	$ExitSign.visible = gate_unlocked()
+
+func near_grid() -> bool:
+	var d := hero.position - hazard.position
+	return absf(d.x) < 2.5 and absf(d.z) < 2.65
+
+func yard_hint() -> String:
+	if not near_grid(): return ""
+	if hero.position.z < hazard.position.z + 1.1 and absf(hero.position.x - hazard.position.x) < 1.8:
+		if hazard_active(): return "Live floor! Go around the red grid."
+		if hazard_seconds_left() <= WARNING_TIME: return "Floor charging. Step off the stripes!"
+	if not secret_found: return "Jump past the drone for the purple fuse."
+	return ""
 
 func current_objective() -> String:
 	if plant_complete: return "Complete!"

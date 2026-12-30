@@ -84,6 +84,24 @@ func test():
 	put(Vector3(8,0,1))
 	p._process(dt)
 	check(p.respawn == Vector3(8,0,1), "east checkpoint")
+	check(p.yard.save_mark.visible and p.yard.save_mark.position.slide(Vector3.UP) == p.respawn, "saved mark on east pad")
+	put(Vector3(8,0,2.6))
+	p.hazard_clock = 1.0
+	p._process(dt)
+	check(not p.warning_played and p.yard_hint().contains("drone"), "local hint before charging")
+	p.hazard_clock = 1.45
+	p._process(dt)
+	check(p.warning_played and p.objective_label.text.contains("charging") and not p.hazard_active(), "warning precedes shock")
+	check(p.yard.danger_strips[0].material_override.albedo_color.is_equal_approx(p.yard.AMBER) and p.yard.danger_strips[3].material_override.albedo_color.is_equal_approx(p.yard.STEEL), "partial amber countdown")
+	p.hazard_clock = 1.99
+	p._process(dt)
+	check(p.yard.danger_strips[5].material_override.albedo_color.is_equal_approx(p.yard.AMBER) and p.damage_count == 0, "last stripe is safe")
+	p.hazard_clock = 2.0
+	p._process(dt)
+	check(p.hazard_active() and not p.warning_played and p.yard_hint().contains("Live floor"), "warning ends at damage boundary")
+	p.hazard_clock = 4.0
+	p._process(dt)
+	check(not p.hazard_active() and p.yard.danger_strips[0].material_override.albedo_color.is_equal_approx(p.yard.STEEL), "grid resets with physics clock")
 	put(Vector3(8,0,4))
 	p.hazard_clock = 3.0
 	p._process(dt)
@@ -92,7 +110,7 @@ func test():
 	p._process(dt)
 	check(p.damage_count == 1, "short immunity after hit")
 	p.recovery_left = 0
-	p.yard.tick(p.level_time)
+	p.yard.advance_patrol(p.level_time)
 	var drone: Vector3 = p.yard.drone.position
 	put(Vector3(drone.x,0.95,drone.z))
 	p._process(dt)
@@ -113,6 +131,7 @@ func test():
 	p._physics_process(dt)
 	p._process(dt)
 	check(p.circuit_latched and p.respawn == Vector3(0,0,0.8), "plate advances the east checkpoint")
+	check(p.yard.save_mark.position.slide(Vector3.UP) == p.respawn and p.yard_hint().is_empty(), "save mark and objective advance together")
 	put(Vector3(8,0,4))
 	p.hazard_clock = 2.0
 	p._process(dt)

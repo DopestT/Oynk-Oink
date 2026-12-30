@@ -211,8 +211,12 @@ func build_hazard():
 	checkpoint.material_override = StandardMaterial3D.new()
 	checkpoint.material_override.albedo_color = Color("43df93")
 	add_child(checkpoint)
+func hazard_seconds_left() -> float:
+	# Positive while safe, zero or negative while the grid is live.
+	return 2.0 - fmod(hazard_clock, 4.0)
+
 func hazard_active() -> bool:
-	return fmod(hazard_clock,4.0) >= 2.0
+	return hazard_seconds_left() <= 0.0
 func check_hazard():
 	if not is_instance_valid(hazard): return
 	var pos = hero.position

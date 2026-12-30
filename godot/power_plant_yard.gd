@@ -12,6 +12,9 @@ var target_arrow: Node3D
 var shadow: MeshInstance3D
 var lamps: Array[MeshInstance3D] = []
 var generator: OmniLight3D
+var lift_light: OmniLight3D
+var save_mark: Node3D
+var patrol_tip: MeshInstance3D
 var drone: Node3D
 var drone_shadow: MeshInstance3D
 var secret: Node3D
@@ -155,12 +158,19 @@ func build_devices():
 		ring(p.practice_ball, Vector3(0,z*0.37,0), 0.384, 0.042, DEEP)
 	p.practice_ball.get_child(1).material_override.albedo_color = Color("ff9631")
 	ring(self, Vector3(-7,0.045,-5), 1.79, 0.05, AMBER)
-	beacon(Vector3(-7,3.4,-5), AMBER, 1.6, 4)
+	lift_light = beacon(Vector3(-7,3.4,-5), AMBER, 1.6, 4)
 	ring(p.relay, Vector3.ZERO, 0.47, 0.047, AMBER).rotation.x = 1.0
 	for i in range(6):
 		var stripe := box(p.hazard,Vector3(-0.8+i*0.32,0.071,0), Vector3(0.15,0.02,1.68), HOT,true)
 		danger_strips.append(stripe)
-	ring(p.checkpoint,Vector3(0,0.045,0),0.62,0.055,MINT)
+	# The green pad is available. The tick follows the active spawn point.
+	p.checkpoint.material_override.albedo_color = STEEL
+	ring(p.checkpoint,Vector3(0,0.065,0),0.65,0.055,MINT)
+	save_mark = Node3D.new()
+	add_child(save_mark)
+	ring(save_mark,Vector3.ZERO,0.86,0.048,MINT)
+	box(save_mark,Vector3(-0.18,0,0.09),Vector3(0.34,0.025,0.105),MINT,true).rotation.y = -0.72
+	box(save_mark,Vector3(0.14,0,-0.03),Vector3(0.65,0.025,0.105),MINT,true).rotation.y = 0.78
 	for token in p.energy_pickups:
 		ring(token,Vector3.ZERO,0.247,0.025,AMBER).rotation.x = PI/2
 
@@ -168,6 +178,8 @@ func build_patrol():
 	drone = Node3D.new()
 	add_child(drone)
 	drone_shadow = ring(self, Vector3.ZERO, 0.63, 0.065, HOT)
+	patrol_tip = box(drone_shadow,Vector3.ZERO,Vector3(0.16,0.04,0.16),AMBER,true)
+	patrol_tip.rotation.y = PI/4
 	Art.oval(drone,Vector3.ZERO,Vector3(0.46,0.33,0.36),STEEL)
 	box(drone,Vector3(0,0,0.31),Vector3(0.58,0.17,0.1),DEEP)
 	box(drone,Vector3(0,0,0.37),Vector3(0.35,0.075,0.03),HOT,true)
@@ -214,14 +226,30 @@ func tick(clock: float):
 	target_arrow.position = dest + Vector3.UP*(1.41+0.1*sin(clock*4.0))
 	target_arrow.rotation.y = 0
 	generator.light_color = MINT if p.powered else HOT
+	lift_light.light_color = MINT if p.upper_relay else AMBER
+	save_mark.visible = p.respawn != Vector3.ZERO
+	if save_mark.visible:
+		var on_pad: bool = is_equal_approx(p.respawn.x,p.checkpoint.position.x)
+		save_mark.position = p.respawn + Vector3.UP * (0.115 if on_pad else 0.042)
+	secret.visible = not p.secret_found
 	for lamp in lamps:
 		lamp.material_override.albedo_color = MINT if p.gate_unlocked() else HOT
-	for stripe in danger_strips:
-		stripe.material_override.albedo_color = DEEP if p.hazard_active() else (AMBER if fmod(p.hazard_clock,4.0)>1.35 else STEEL)
+	# A six-step unlit countdown works on mobile without extra light passes.
+	var remaining: float = p.hazard_seconds_left()
+	var charge := clampf(1.0 - remaining / p.WARNING_TIME, 0.0, 1.0)
+	for i in range(danger_strips.size()):
+		var lit := i < charge * danger_strips.size()
+		danger_strips[i].material_override.albedo_color = DEEP if remaining <= 0 else (AMBER if lit else STEEL)
 	shadow.position = Vector3(p.hero.position.x,0.014,p.hero.position.z)
 	shadow.scale = Vector3.ONE * clampf(1.0-p.hero.position.y*0.21,0.5,1.0)
-	drone.position = Vector3(8.0+sin(clock*1.67)*2.35,0.52+sin(clock*4.0)*0.055,5.35)
+
+func advance_patrol(clock: float):
+	# Move before collision checks. The leading diamond stays on the hit ring.
+	var phase := clock * 1.67
+	drone.position = Vector3(8.0+sin(phase)*2.35,0.52+sin(clock*4.0)*0.055,5.35)
+	drone.rotation.z = -0.16 * cos(phase)
 	drone_shadow.position = Vector3(drone.position.x,0.036,drone.position.z)
-	secret.rotation.y = clock*1.9
+	patrol_tip.position = Vector3(cos(phase),0.034,absf(sin(phase))) * 0.60
+	# Rock the fuse instead of turning it edge-on as the player approaches.
+	secret.rotation.y = sin(clock*1.9)*0.55
 	secret.position.y = 0.78+sin(clock*2.4)*0.12
-	secret.visible = not p.secret_found

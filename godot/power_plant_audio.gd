@@ -9,6 +9,8 @@ const CUES := {
 	"pickup": [880, 1320],
 	"jump": [240, 360],
 	"ready": [494, 740],
+	"checkpoint": [330, 494, 659],
+	"warning": [262, 196],
 	"hit": [185, 139, 98],
 	"clear": [392, 494, 587, 784, 988, 1175, 1568]
 }
@@ -48,7 +50,7 @@ static func make_voice(notes: Array, step: float) -> AudioStreamWAV:
 
 func cue(key: String):
 	if not streams.has(key): return
-	var channel := accent if key in ["jump","pickup"] else voice
+	var channel := accent if key in ["jump","pickup","warning"] else voice
 	channel.stream = streams[key]
 	channel.play()
 

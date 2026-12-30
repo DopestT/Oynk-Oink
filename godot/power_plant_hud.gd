@@ -188,7 +188,12 @@ func update_display():
 	phase.text = "POWER PLANT     /     0%d    %s" % [step+1, GROUPS[step]]
 	for i in range(4):
 		stages[i].color = MINT if i < step else PINK if i == step else Color("334361")
-	p.objective_label.text = p.current_objective()
+	var hint: String = p.yard_hint()
+	if hint.is_empty():
+		p.objective_label.text = p.current_objective()
+	else:
+		phase.text = "POWER PLANT     /     EAST YARD"
+		p.objective_label.text = hint
 	stats.text = "%s     /     %02d ENERGY" % [p.format_time(p.level_time), p.energy_tokens]
 	toast.visible = p.notice_left > 0
 	if toast.text != p.notice:
