@@ -47,6 +47,9 @@ var cfg: Dictionary
 var clock := 0.0
 var follow: Array[StandardMaterial3D] = []
 var pulses: Array[StandardMaterial3D] = []
+var tints := {}
+var energies := {}
+var window_count := 0
 var gate_light: OmniLight3D
 var gate_lamp: MeshInstance3D
 var sweeps: Array[Node3D] = []
@@ -222,6 +225,7 @@ func glow_up(root: Node, surfaces: bool):
 				mat.emission_enabled = true
 				mat.emission = mat.albedo_color
 				mat.emission_energy_multiplier = TRIM
+				if is_window(mesh): light_window(mat)
 				follow.append(mat)
 				if near(mat.albedo_color, DANGER): pulses.append(mat)
 			elif mat.emission_enabled:
@@ -233,6 +237,22 @@ func glow_up(root: Node, surfaces: bool):
 					textured(mat, 0.22, 0.82)
 	for c in root.get_children():
 		glow_up(c, surfaces)
+
+# Window panes glow softer than trim and vary from room to room.
+func is_window(mesh: MeshInstance3D) -> bool:
+	if not (mesh.get_parent() is MeshInstance3D and mesh.mesh is BoxMesh): return false
+	var size: Vector3 = (mesh.mesh as BoxMesh).size
+	return minf(size.x, minf(size.y, size.z)) < 0.1 and maxf(size.x, maxf(size.y, size.z)) >= 0.8
+
+func light_window(mat: StandardMaterial3D):
+	window_count += 1
+	var day := theme == "rush"
+	var warm := [Color(1.0,0.82,0.58), Color(1.0,0.92,0.78), Color(0.72,0.86,1.0), Color(1.0,0.7,0.62), Color(0.35,0.3,0.4)]
+	var cool := [Color(0.62,0.78,0.95), Color(0.78,0.88,1.0), Color(0.9,0.95,1.0)]
+	var pick: Color = cool[window_count % cool.size()] if day else warm[(window_count*7) % warm.size()]
+	tints[mat] = pick
+	energies[mat] = 0.32 if day else 0.75
+	mat.emission_energy_multiplier = energies[mat]
 
 func soft(color: Color, energy := 0.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
@@ -739,7 +759,11 @@ func _process(dt: float):
 	if not ready_done: return
 	clock += dt
 	for mat in follow:
-		if mat.emission != mat.albedo_color: mat.emission = mat.albedo_color
+		var want: Color = mat.albedo_color
+		if tints.has(mat):
+			var t: Color = tints[mat]
+			want = Color(want.r*t.r, want.g*t.g, want.b*t.b)
+		if mat.emission != want: mat.emission = want
 	var throb := 1.0 + 1.1*(0.5+0.5*sin(clock*6.0))
 	for mat in pulses:
 		mat.emission_energy_multiplier = throb if near(mat.albedo_color, DANGER) else TRIM
