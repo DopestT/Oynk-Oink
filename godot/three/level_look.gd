@@ -239,6 +239,51 @@ func glow_up(root: Node, surfaces: bool):
 		glow_up(c, surfaces)
 
 # Window panes glow softer than trim and vary from room to room.
+# Platform edges: a soft shadow just inside the rim on top, and a thin glow
+# band on the side faces, so each platform's outline reads against the drop.
+func edge_deck(body: StaticBody3D):
+	var shape: CollisionShape3D = null
+	for c in body.get_children():
+		if c is CollisionShape3D: shape = c
+	if shape == null or not (shape.shape is BoxShape3D): return
+	var size: Vector3 = (shape.shape as BoxShape3D).size
+	var w := size.x
+	var l := size.z
+	var shade := StandardMaterial3D.new()
+	shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shade.albedo_color = Color(0.02,0.0,0.06,0.3)
+	shade.albedo_texture = edge_fade()
+	shade.disable_receive_shadows = true
+	for side: int in [-1,1]:
+		var strip := PlaneMesh.new()
+		strip.size = Vector2(0.44, l-0.1)
+		var a := Art.shape(body, strip, Vector3(side*(w*0.5-0.28),0.303,0), Color.WHITE)
+		a.material_override = shade
+		a.rotation.y = 0.0 if side > 0 else PI
+		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dressed[a] = true
+	var glow := soft(EDGE.get(theme, Color.WHITE), 0.9)
+	glow.disable_ambient_light = true
+	for side: int in [-1,1]:
+		for b: MeshInstance3D in [Art.box(body, Vector3(side*(w*0.5+0.004),0.12,0), Vector3(0.01,0.05,l), Color.WHITE),
+				Art.box(body, Vector3(0,0.12,side*(l*0.5+0.004)), Vector3(w,0.05,0.01), Color.WHITE)]:
+			b.material_override = glow
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dressed[b] = true
+
+var fade_tex: GradientTexture2D
+func edge_fade() -> GradientTexture2D:
+	if fade_tex: return fade_tex
+	var g := Gradient.new()
+	g.set_color(0, Color(1,1,1,0))
+	g.set_color(1, Color(1,1,1,1))
+	fade_tex = GradientTexture2D.new()
+	fade_tex.gradient = g
+	fade_tex.width = 64
+	fade_tex.height = 4
+	return fade_tex
+
 func is_window(mesh: MeshInstance3D) -> bool:
 	if not (mesh.get_parent() is MeshInstance3D and mesh.mesh is BoxMesh): return false
 	var size: Vector3 = (mesh.mesh as BoxMesh).size
@@ -390,7 +435,10 @@ func retint_decks(city: Node3D):
 			dressed[body] = true
 			dress_deck(body)
 
+const EDGE := {"alley": Color("ff7aa2"), "rush": Color("ffc857"), "festival": Color("c48cff")}
+
 func dress_deck(body: StaticBody3D):
+	edge_deck(body)
 	for part in body.get_children():
 		if part is MeshInstance3D and absf(part.position.y-0.236) < 0.01:
 			var mat := part.material_override as StandardMaterial3D
