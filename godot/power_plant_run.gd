@@ -8,6 +8,7 @@ const BALL_HOME := Vector3(0, 0.5, 2)
 const BUFFER := 0.11
 const GRACE := 0.09
 const WARNING_TIME := 0.78
+const Tour = preload("res://three/tour.gd")
 var warning_played := false
 var hud := preload("res://power_plant_hud.gd").new()
 var cues := preload("res://power_plant_audio.gd").new()
@@ -22,6 +23,8 @@ var sparks := preload("res://game/show_fx.gd").new()
 var strike := preload("res://game/kick_impact.gd").new()
 var secret_found := false
 var recovery_left := 0.0
+var hurt_left := 0.0
+var last_spot := Vector3.ZERO
 var feel := preload("res://game/body_feel.gd").new()
 var level_time := 0.0
 var level_started := false
@@ -71,6 +74,14 @@ func _ready():
 	# Buttons keep keyboard focus after a click, which swallows Space and Enter.
 	for b in find_children("*", "Button", true, false):
 		b.focus_mode = Control.FOCUS_NONE
+		if b.button_down.is_connected(request_jump):
+			b.button_down.connect(func(): jump_held = level_started and not level_finished)
+			b.button_up.connect(func(): jump_held = false)
+	warm_up()
+
+func select_hero(i: int):
+	super.select_hero(i)
+	if hurt_left > 0.0: hero.hide()
 
 func begin_level():
 	if level_started: return
@@ -88,9 +99,59 @@ func begin_level():
 func restart_level():
 	get_tree().call_deferred("reload_current_scene")
 
+# Behind the finish card the pig lands and the sparks fade. The clock and the
+# controls stay stopped.
+func settle(delta):
+	sparks.tick(delta)
+	jump_speed -= 18.0*delta
+	hero.position.y = maxf(0.0, hero.position.y+jump_speed*delta)
+	if hero.position.y == 0.0: jump_speed = 0.0
+	walker.position = hero.position
+	grounded = hero.position.y == 0.0
+	pose_after_move(delta, Vector3.ZERO, grounded, jump_speed)
+	feel.update(hero, delta, 0.0, 0.0, grounded)
+
+# A hit hides the pig where it happened for a moment, then it is back.
+func travel(delta: float):
+	if hurt_left > 0.0:
+		move_velocity = Vector3.ZERO
+		turn_rate = 0.0
+		return
+	super.travel(delta)
+
+func recover(delta):
+	if hurt_left <= 0.0: return
+	hurt_left = maxf(0.0, hurt_left-delta)
+	if hurt_left > 0.0: return
+	hero.show()
+	feel.reset(hero)
+	park_input()
+	frame_player(delta, true)
+	sparks.fire(hero.position, 15, 1.9, true)
+
+func move_around(base: Vector3, radius: float, height: float):
+	var push := clear_of(hero.position, base, radius, height, move_velocity)
+	if push == Vector3.ZERO: return
+	walker.position = hero.position
+	walker.move_and_collide(push)
+	hero.position = walker.position
+
+func meet_ball():
+	var push := clear_of(hero.position, practice_ball.position-Vector3.UP*0.4, 0.66, 0.8, move_velocity)
+	if push == Vector3.ZERO: return
+	# A ball rolling at the pig bounces off. A resting one is walked around.
+	var away := -push.normalized()
+	if practice_ball.linear_velocity.dot(away) < -1.2:
+		practice_ball.linear_velocity -= away*practice_ball.linear_velocity.dot(away)*1.35
+	else: move_around(practice_ball.position-Vector3.UP*0.4, 0.66, 0.8)
+
 func _process(delta):
+	if level_finished: settle(delta)
 	if not level_started or level_finished:
 		return
+	recover(delta)
+	last_spot = hero.position
+	var view := camera.transform
 	var was_grounded := grounded
 	var prior_damage := damage_count
 	var prior_latch := circuit_latched
@@ -104,6 +165,9 @@ func _process(delta):
 	notice_left = maxf(0.0, notice_left - delta)
 	var prior_landings := landing_count
 	super._process(delta)
+	if prior_damage == damage_count:
+		meet_ball()
+		move_around(terminal.position-Vector3.UP*0.6, 0.8, 1.3)
 	if landing_count != prior_landings: feel.land(landing_strength * 8.0)
 	if prior_damage != damage_count: feel.reset(hero)
 	feel.update(hero, delta, Vector2(move_velocity.x, move_velocity.z).length(), turn_rate, grounded)
@@ -115,9 +179,11 @@ func _process(delta):
 		ledge_grace = GRACE
 	if prior_damage != damage_count:
 		recovery_left = 1.3
+		hurt_left = 0.38
+		hero.hide()
 		cues.cue("hit")
 		tell("Back at checkpoint" if respawn != Vector3.ZERO else "Back at the start")
-		sparks.fire(hero.position, 16, 2.0, true)
+		sparks.fire(last_spot, 16, 2.0, true)
 	elif prior_checkpoint != respawn:
 		cues.cue("checkpoint")
 		tell("Checkpoint saved")
@@ -150,7 +216,9 @@ func _process(delta):
 		cues.cue("warning")
 		warning_played = true
 	yard.tick(level_time)
-	frame_player(delta, prior_damage != damage_count)
+	# The view stays on the hit, then cuts to the checkpoint with the pig.
+	if hurt_left <= 0.0: frame_player(delta, false)
+	else: camera.transform = view
 	sparks.tick(delta)
 	strike.tick(delta, false)
 	level_time += delta
@@ -181,7 +249,7 @@ func reset_movement_input():
 	jump_held = false
 
 func request_jump():
-	if not level_started or level_finished: return
+	if not level_started or level_finished or hurt_left > 0.0: return
 	if grounded or ledge_grace > 0.0:
 		grounded = true
 		ledge_grace = 0.0
@@ -193,7 +261,7 @@ func request_jump():
 		jump_queue = BUFFER
 
 func play_action():
-	if not level_started or level_finished: return
+	if not level_started or level_finished or hurt_left > 0.0: return
 	# Keep the lab's power toggle, but make the course generator a one-time repair.
 	if selected == 2 and powered and hero.position.distance_to(terminal.position) < 2.0:
 		tell("Generator online")
@@ -241,7 +309,8 @@ func frame_player(delta: float, snap: bool):
 		camera_ready = true
 	else:
 		camera_target = camera_target.lerp(target, 1.0 - exp(-9.0 * delta))
-	camera.fov = 61.0
+	var pace := clampf((Vector2(move_velocity.x,move_velocity.z).length()-WALK_SPEED)/(SPRINT_SPEED-WALK_SPEED),0.0,1.0)
+	camera.fov = 61.0 if snap or not level_started else lerpf(camera.fov, 61.0+3.0*pace, 1.0-exp(-4.0*delta))
 	camera.position = camera_target + Vector3(0, 6.7, 7.6)
 	camera.look_at(camera_target + Vector3(0, 0.52, 0))
 	# The lifted door otherwise passes between the camera and the pig.
@@ -278,6 +347,7 @@ func current_objective() -> String:
 		return "Press Space to send the ball onto the plate."
 	if not upper_relay:
 		if elevator_riding: return "Stay aboard until the relay lights up."
+		if lift_waiting: return "Step out from under the lift."
 		return "Jump (J) onto the gold lift when it comes down."
 	return "Go through the gate between the green lights."
 
@@ -289,7 +359,7 @@ func finish_level():
 	practice_ball.freeze = true
 	reset_movement_input()
 	hud.dashboard.hide()
-	finish_text.text = "RUN COMPLETE   /   %s\n%d energy     %d hits\nHidden fuse   %s" % [format_time(level_time), energy_tokens, damage_count, "1 / 1" if secret_found else "0 / 1"]
+	finish_text.text = "RUN COMPLETE   /   %s\n%d energy     %s\nHidden fuse   %s" % [format_time(level_time), energy_tokens, Tour.hits(damage_count), "1 / 1" if secret_found else "0 / 1"]
 	finish_card.show()
 	objective_label.text = ""
 

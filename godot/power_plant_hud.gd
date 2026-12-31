@@ -10,6 +10,7 @@ const GROUPS := ["GENERATOR", "PRESSURE PLATE", "ELEVATOR", "EXIT"]
 var level
 var dashboard := Control.new()
 var phase: Label
+var task: Panel
 var stats: Label
 var toast: Label
 var bearing: Label
@@ -96,7 +97,7 @@ func build(p):
 	dashboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dashboard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dashboard.hide()
-	var task := Panel.new()
+	task = Panel.new()
 	dashboard.add_child(task)
 	task.position = Vector2(24,22)
 	task.size = Vector2(612,102)
@@ -182,6 +183,10 @@ func set_controls(enabled: bool):
 	panel.size.y = 101 if enabled else 47
 	panel.position.y = dashboard.size.y - 21 - panel.size.y
 
+# The panel grows with a long hint instead of letting the text run past it.
+func fit_hint():
+	task.size.x = maxf(612.0, level.objective_label.get_minimum_size().x+40.0)
+
 func update_display():
 	var p = level
 	var step := 3 if p.upper_relay else 2 if p.circuit_latched else 1 if p.powered else 0
@@ -194,6 +199,7 @@ func update_display():
 	else:
 		phase.text = "POWER PLANT     /     EAST YARD"
 		p.objective_label.text = hint
+	fit_hint()
 	stats.text = "%s     /     %02d ENERGY" % [p.format_time(p.level_time), p.energy_tokens]
 	toast.visible = p.notice_left > 0
 	if toast.text != p.notice:

@@ -6,6 +6,7 @@ var shuttle: AnimatableBody3D
 var elevator: AnimatableBody3D
 var elevator_clock := 0.0
 var elevator_riding := false
+var lift_waiting := false
 var shuttle_time := 0.0
 var riding := false
 var hazard_clock := 0.0
@@ -170,9 +171,26 @@ func _physics_process(delta):
 				elevator.position.y = 0.2+height
 				hero.position = walker.position
 		else:
-			elevator.position.y = 0.2+height
+			# The lift waits while a pig stands underneath it.
+			lift_waiting = 0.2+height < previous_y and clear_lift(delta)
+			if lift_waiting: elevator_clock -= delta
+			else: elevator.position.y = 0.2+height
 	if powered and is_instance_valid(rotor):
 		rotor.rotate_y(delta * 2.0)
+
+# True while a pig is right below the platform. One that only pokes under the
+# rim is nudged clear, so waiting beside the lift never holds it up.
+func clear_lift(delta: float) -> bool:
+	if not is_instance_valid(hero): return false
+	var d := hero.position-elevator.position
+	var far := maxf(absf(d.x),absf(d.z))
+	if far >= 1.62 or d.y >= -0.2 or d.y+1.5 <= -0.2: return false
+	if far < 1.2: return true
+	var out := Vector3(signf(d.x),0,0) if absf(d.x) > absf(d.z) else Vector3(0,0,signf(d.z))
+	walker.position = hero.position
+	walker.move_and_collide(out*minf(1.62-far,3.0*delta))
+	hero.position = walker.position
+	return false
 
 func request_jump():
 	if grounded:

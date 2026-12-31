@@ -23,7 +23,7 @@ func run():
 	change_scene_to_file("res://showcase/terminal.tscn")
 	await frames(18)
 	var app = root.get_node("Circuit")
-	for n in range(1,4):
+	for n in range(1,Tour.SCENES.size()+1):
 		app.launch(n)
 		await frames(14)
 		p = current_scene

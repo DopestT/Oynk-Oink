@@ -92,6 +92,8 @@ func make_clock():
 	city.block(city,spindle.position+Vector3(-0.42,-0.24,0),Vector3(1.1,0.14,0.08),City.INK).rotation.z = 0.5
 	minute = city.block(spindle,Vector3(0,0.72,0.06),Vector3(0.078,1.51,0.09),Color("b43942"))
 
+func smooth_parts() -> Array: return [tram]
+
 func after_action():
 	if step==0 and selected==5 and hero.position.distance_to(practice_ball.position)<8.0:
 		approaching = true

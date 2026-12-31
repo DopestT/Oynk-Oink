@@ -38,6 +38,7 @@ def main():
         for script, expected in [
             ("showcase/motion_test", "MOTION_FAILURES=0"),
             ("three/precision", "PRECISION_FAILURES=0"),
+            ("three/quality", "QUALITY_FAILURES=0"),
             ("showcase/acceptance", "ACCEPTANCE_FAILURES=0"),
         ]:
             check(script.split("/")[-1]+f"-{rate}",
@@ -46,9 +47,11 @@ def main():
                   expected, rate)
     check("touch", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
                     "res://showcase/touch_test.gd", "--quit-after", "1600"], "TOUCH_FAILURES=0")
+    check("rush-rebuilt", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
+                           "res://three/rush_run_route.gd", "--quit-after", "9000"], "RUN_FAILURES=0")
     if failed:
         raise SystemExit("Failed " + ", ".join(failed))
-    print("Verified 47 runs (25 plant, 10 trilogy, 2 input, 3 motion, 3 precision, 3 campaign, 1 touch)")
+    print("Verified 51 runs (25 plant, 10 trilogy, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 1 rebuilt Rush)")
 
 
 if __name__ == "__main__":

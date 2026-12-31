@@ -42,12 +42,20 @@ var jumping := false
 var landing := 0.0
 var respawn_delay := 0.0
 var ball_locked := false
+# A level whose puzzle has no ball sets this to false in build_course().
+var has_ball := true
 
 func build_mechanism():
 	# These courses have their own receivers and open edges.
 	pass
 
 func _ready():
+	# The course moves in fixed steps. Blend between them when drawing, so it is
+	# just as smooth on a 120 Hz screen. Set this up before anything is built,
+	# or parts that never move are drawn in the wrong place. Off by default;
+	# smooth() turns it on for the parts that move in _physics_process.
+	get_tree().physics_interpolation = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	super._ready()
 	for n in get_children():
 		if n is StaticBody3D: n.collision_layer = 0
@@ -94,6 +102,32 @@ func _ready():
 	camera.look_at(START+Vector3(-1.06,0.81,0))
 	city.update(self)
 	city.marker.hide()
+	if not has_ball: remove_ball()
+	for node in [hero,camera,practice_ball,city.marker]+smooth_parts():
+		smooth(node)
+	warm_up()
+
+func _exit_tree():
+	get_tree().physics_interpolation = false
+
+func smooth(node: Node3D):
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	node.reset_physics_interpolation()
+
+# Moving parts that a level drives from tick_course().
+func smooth_parts() -> Array: return []
+
+func remove_ball():
+	home = Vector3(0,-60,0)
+	practice_ball.position = home
+	practice_ball.hide()
+	for b in sprint_button.get_parent().get_children():
+		if b is Button and b.text == "Reset Ball": b.hide()
+
+func select_hero(i: int):
+	super.select_hero(i)
+	if respawn_delay > 0: hero.hide()
+	smooth(hero)
 
 func build_course(): pass
 func tick_course(_dt: float): pass
@@ -111,10 +145,11 @@ func begin_level():
 	city.marker.show()
 	hud.dashboard.show()
 	status.get_parent().show()
-	practice_ball.freeze = false
+	practice_ball.freeze = not has_ball
 	reset_movement_input()
 	camera.fov = 58
 	frame(0,true)
+	camera.reset_physics_interpolation()
 	hud.update_display()
 
 func reset_movement_input():
@@ -130,7 +165,7 @@ func request_jump():
 			buffered = 0.11
 
 func reset_ball():
-	if not level_started or level_finished: return
+	if not has_ball or not level_started or level_finished: return
 	if ball_locked:
 		tell("Switch locked in")
 		return
@@ -138,6 +173,7 @@ func reset_ball():
 	practice_ball.linear_velocity = Vector3.ZERO
 	practice_ball.angular_velocity = Vector3.ZERO
 	practice_ball.sleeping = false
+	practice_ball.reset_physics_interpolation()
 	reset_mechanism()
 	tell("Ball returned")
 
@@ -191,14 +227,43 @@ func revive():
 	on_ground = false
 	landing = 0
 	invincible = 1.05
+	hero.reset_physics_interpolation()
+	park_input()
 	frame(0,true)
+	camera.reset_physics_interpolation()
 	fx.fire(checkpoint,15,1.9,true)
 
 func _process(_delta):
 	# Character physics, animation state and camera use one fixed step below.
 	pass
 
+# Solid round props the pig walks around: [centre of the base, radius, height].
+func solids() -> Array: return []
+
+func meet_ball():
+	if not has_ball: return
+	var push := clear_of(walker.position,practice_ball.position-Vector3.UP*0.4,0.66,0.8,move_velocity)
+	if push == Vector3.ZERO: return
+	# A ball rolling at the pig bounces off. A resting one is walked around.
+	var away := -push.normalized()
+	if not practice_ball.freeze and practice_ball.linear_velocity.dot(away) < -1.2:
+		practice_ball.linear_velocity -= away*practice_ball.linear_velocity.dot(away)*1.35
+	else: walker.position += push
+
+# Behind the finish card the pig lands and the sparks fade. The clock and the
+# controls stay stopped.
+func settle(dt: float):
+	fx.tick(dt)
+	if hero.position.y < -2.0: return
+	walker.velocity = Vector3(0,walker.velocity.y-18.0*dt,0)
+	walker.move_and_slide()
+	on_ground = walker.is_on_floor()
+	hero.position = walker.position
+	pose_after_move(dt,Vector3.ZERO,on_ground,walker.velocity.y)
+	feel.update(hero,dt,0.0,0.0,on_ground)
+
 func _physics_process(dt):
+	if level_finished: settle(dt)
 	if not level_started or level_finished: return
 	level_time += dt
 	notice_left = maxf(0,notice_left-dt)
@@ -235,6 +300,8 @@ func _physics_process(dt):
 	var fall := -walker.velocity.y
 	walker.move_and_slide()
 	var grounded := walker.is_on_floor()
+	meet_ball()
+	for prop in solids(): walker.position += clear_of(walker.position,prop[0],prop[1],prop[2],move_velocity)
 	if grounded and not on_ground and jumping:
 		landing = 0.21
 		feel.land(fall)
@@ -267,7 +334,9 @@ func _physics_process(dt):
 	city.update(self)
 	hud.update_display()
 	frame(dt,false)
-	if step == 3 and grounded and absf(hero.position.x-city.exit_point.x)<1.41 and absf(hero.position.z-city.exit_point.z)<0.6:
+	# Running or jumping through the gate both count.
+	var past: Vector3 = hero.position-city.exit_point
+	if step == 3 and absf(past.x)<1.41 and past.z<0.6 and past.z>-2.5 and past.y>-0.3 and past.y<2.9:
 		finish_level()
 
 func frame(dt: float, snap: bool):
@@ -295,7 +364,7 @@ func finish_level():
 	status.get_parent().hide()
 	hud.dashboard.hide()
 	var scores: Dictionary = Tour.record(self,number)
-	finish_text.text = "LEVEL CLEAR    /    %s\n%d energy     %d hits     %d / 1 fuse" % [format_time(level_time),energy_tokens,damage_count,int(secret_found)]
+	finish_text.text = "LEVEL CLEAR    /    %s\n%d energy     %s     %d / 1 fuse" % [format_time(level_time),energy_tokens,Tour.hits(damage_count),int(secret_found)]
 	var count := Tour.SCENES.size()
 	if scores.size()==count and number==count:
 		var elapsed := 0.0
@@ -305,7 +374,7 @@ func finish_level():
 			elapsed += s[0]
 			hits += s[1]
 			fuses += s[2]
-		finish_text.text += "\n\nALL FOUR    /    %s\n%d hits     %d / %d fuses" % [format_time(elapsed),hits,fuses,count]
+		finish_text.text += "\n\nALL FOUR    /    %s\n%s     %d / %d fuses" % [format_time(elapsed),Tour.hits(hits),fuses,count]
 	finish_card.show()
 
 func restart_level():

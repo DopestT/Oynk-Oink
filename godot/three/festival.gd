@@ -19,6 +19,7 @@ func _ready():
 
 func build_course():
 	number = 4
+	has_ball = false
 	title = "Festival Square"
 	tagline = "Snort shakes the parade back into rhythm."
 	instructions = "01    Snort's shockwave pushes two drums onto their pads.\n02    Jump the gap and blast the big drum down its track.\n03    Cross the stage bridge and jump to the square.\n04    Hop the parade float and reach the gate."
@@ -36,12 +37,12 @@ func build_course():
 	city.arrows(Vector3(0,0,8.53))
 	add_child(barricade)
 	barricade.position = Vector3(0,0.75,10.2)
-	city.collider(barricade,Vector3(6.6,1.5,0.4))
+	# Wider than the deck, so nobody can hop around the end in mid-air.
+	city.collider(barricade,Vector3(10.4,1.5,0.4))
 	for i in range(4):
 		city.block(barricade,Vector3(0,0.55-0.36*i,0),Vector3(6.3,0.3,0.36), Color("6b3fa0") if i%2 else Color("c48cff"))
 	sign_label = city.signboard(barricade,Vector3(0,0.95,0.22),"DRUMS   /   SHOCKWAVE",44,City.MILK)
 	sign_label.hide()
-	home = Vector3(-2.3,0.42,15.6)
 	add_drum(Vector3(-1.2,0,11.5),Vector3.LEFT,1.25,0.42)
 	add_drum(Vector3(1.2,0,11.5),Vector3.RIGHT,1.25,0.42)
 	add_drum(Vector3(2.5,0,2.75),Vector3.FORWARD,3.0,0.62)
@@ -75,6 +76,12 @@ func add_drum(at: Vector3, dir: Vector3, travel: float, radius: float):
 	sliding.append(false)
 	docked.append(false)
 
+func smooth_parts() -> Array: return drums+[float_cart,float_hit_area]
+
+# The drums are heavy. Pigs walk around them.
+func solids() -> Array:
+	return [[drums[0].position,0.78,0.76],[drums[1].position,0.78,0.76],[drums[2].position,0.98,1.12]]
+
 func begin_level():
 	super.begin_level()
 	sign_label.show()
@@ -93,7 +100,7 @@ func after_action():
 			sliding[i] = true
 			pushed = true
 	if pushed: cues.cue("power")
-	elif step < 2: tell("Stand behind a drum, on the side away from its pad")
+	elif step < 2 and not sliding.has(true): tell("Stand behind a drum, on the side away from its pad")
 
 func tick_course(dt: float):
 	for i in range(drums.size()):
@@ -143,6 +150,6 @@ func hint() -> String:
 	if step==1:
 		if hero.position.z>7.6: return "Keep moving forward. Jump (J) at the white edge."
 		if selected != 4: return "Switch to Snort (5) for the big drum."
-		return "Stand behind the big drum, on the far side from its pad, and press Space."
+		return "Get behind the big drum, across from its pad. Space."
 	if step==2: return "Follow the mint arrow left. Jump (J) at the white edge."
 	return "Jump the parade float or dodge it. Run to the lit gate."

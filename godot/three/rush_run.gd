@@ -832,5 +832,5 @@ func _process(delta):
 	bridge_pivot.rotation.x = lerpf(bridge_pivot.rotation.x, 0.0 if step >= 1 else PI*0.48, 1.0-exp(-3.0*delta))
 	# Wings ride on whichever pig is current.
 	if wings.visible and is_instance_valid(hero):
-		wings.global_transform = hero.global_transform
+		wings.global_transform = hero.get_global_transform_interpolated()
 		wings.tick(delta, on_ground)

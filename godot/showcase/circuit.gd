@@ -141,6 +141,7 @@ func finish(game, number: int, scores: Dictionary):
 	hud_prompt.text = ("PERSONAL BEST" if record else "BEST   "+D.time(best[i]))+"     /     "+("%d OF %d MEDALS" % [earned(),medal_count()]) if stored else "SAVE UNAVAILABLE    /    SESSION ONLY"
 	hud_prompt.add_theme_stylebox_override("normal",D.box(D.NIGHT,12))
 	hud_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hud_prompt.position = Vector2(61,664)
 	hud_prompt.size = Vector2(470,52)
 	hud_prompt.show()
@@ -150,6 +151,10 @@ func arrived():
 	if not current: return
 	place = Tour.SCENES.find(current.scene_file_path)+1
 	busy = false
+	# A web page has nothing to quit to. The button would only freeze the game.
+	if OS.has_feature("web"):
+		for item in overlay.get_child(0).get_children():
+			if item is Button and item.text=="Quit game": item.hide()
 	pause_key.visible = place>0
 	hud_prompt.hide()
 	if place>0:

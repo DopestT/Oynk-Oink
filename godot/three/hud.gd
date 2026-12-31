@@ -23,7 +23,7 @@ func info_card(finish: bool) -> PanelContainer:
 	else:
 		label(stack,level.tagline,19,MINT,true)
 		label(stack,level.instructions,18,CREAM)
-		label(stack,"Arrows   Move      Shift   Sprint      J   Jump\nSpace   Action     1–8   Switch      B   Ball      R   Retry",15,MUTED)
+		label(stack,"Arrows   Move      Shift   Sprint      J   Jump\nSpace   Action     1–8   Switch      %sR   Retry" % ("B   Ball      " if level.has_ball else ""),15,MUTED)
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(0,53)
 	button.text = "START RUN    /    RETURN"
@@ -43,6 +43,7 @@ func update_display():
 	for i in range(stages.size()):
 		stages[i].color = MINT if i < n else level.theme_color if i == n else Color("435473")
 	level.objective_label.text = level.hint()
+	fit_hint()
 	stats.text = "%s    /    %02d ENERGY" % [level.format_time(level.level_time),level.energy_tokens]
 	toast.visible = level.notice_left > 0
 	if toast.text != level.notice:

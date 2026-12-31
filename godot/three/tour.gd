@@ -4,6 +4,9 @@ const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/
 const TITLES := ["Power Plant","Service Alley","Morning Rush","Festival Square"]
 const KEY := &"oinK_three_results"
 
+static func hits(n: int) -> String:
+	return "%d hit%s" % [n,"" if n==1 else "s"]
+
 static func record(game: Node, number: int):
 	var tree := game.get_tree()
 	var scores: Dictionary = tree.get_meta(KEY, {})

@@ -76,8 +76,9 @@ func build_set():
 	add_child(cam)
 	cam.current = true
 	cam.fov = 40.0
-	cam.position = Vector3(0,1.38,4.08)
-	cam.look_at(Vector3(0,0.85,0))
+	# The finale stands further back so all eight pigs fit beside the panel.
+	cam.position = Vector3(-0.3,1.5,5.7) if prize else Vector3(0,1.38,4.08)
+	cam.look_at(Vector3(cam.position.x,0.85,0))
 	add_child(set_piece)
 	set_piece.position = SPOT
 	var rad := 1.13
@@ -174,7 +175,7 @@ func draw_map():
 	play = D.button(ui,Rect2(59,628,507,64),"",play_now,D.SEA,20)
 	play.name = "Play"
 	focus(director.next_level()-1)
-	D.button(ui,Rect2(59,714,99,45),"Quit",director.close_game)
+	if not OS.has_feature("web"): D.button(ui,Rect2(59,714,99,45),"Quit",director.close_game)
 	D.label(ui,Vector2(181,725),"↑ ↓    Select      Return    Play      T    Touch pad" if director.stored else "Could not save. Records are in memory.",15,D.LILAC,0.47)
 	D.button(ui,Rect2(718,664,64,62),"‹",cycle.bind(-1),D.NIGHT,32)
 	D.button(ui,Rect2(1156,664,64,62),"›",cycle.bind(1),D.NIGHT,32)

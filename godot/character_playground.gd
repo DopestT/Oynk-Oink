@@ -21,6 +21,10 @@ var practice_ball: RigidBody3D
 var puzzle_gate: AnimatableBody3D
 var pressure_pad: MeshInstance3D
 var pad_active := false
+# After a respawn the arrow that was held is ignored until it is let go,
+# changed, or this runs out, so a pig never walks straight back off the edge.
+var parked := Vector2.ZERO
+var parked_left := 0.0
 func _ready():
 	var floor_mesh = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
@@ -108,14 +112,41 @@ func _ready():
 	add_child(practice_ball)
 	build_mechanism()
 	select_hero(0)
+# Models stay in memory after the first use, so switching never waits on disk.
+func crew_model(i: int) -> PackedScene:
+	var root := get_tree().root
+	var kept: Dictionary = root.get_meta(&"crew_models",{})
+	if not kept.has(i):
+		kept[i] = load("res://art/%s.glb" % NAMES[i])
+		root.set_meta(&"crew_models",kept)
+	return kept[i]
+
+# Load the rest of the crew one per frame while the start card is up.
+func warm_up():
+	for i in range(NAMES.size()):
+		await get_tree().process_frame
+		if not is_inside_tree(): return
+		crew_model(i)
+
+func key_direction() -> Vector2:
+	return Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+
+func park_input():
+	parked = key_direction()
+	parked_left = 0.7 if parked != Vector2.ZERO else 0.0
+
 func select_hero(i: int):
+	# A held arrow key keeps its speed through the switch. Touch lets go.
+	var pace := move_velocity if key_direction() != Vector2.ZERO else Vector3.ZERO
 	reset_movement_input()
+	move_velocity = pace
+	var stride := gait
 	var yaw := hero.rotation.y if is_instance_valid(hero) else 0.0
 	var pos = hero.position if is_instance_valid(hero) else Vector3.ZERO
 	if is_instance_valid(hero):
 		hero.queue_free()
 	selected = i
-	hero = load("res://art/%s.glb" % NAMES[i]).instantiate()
+	hero = crew_model(i).instantiate()
 	add_child(hero)
 	hero.position = pos
 	hero.rotation.y = yaw
@@ -123,6 +154,7 @@ func select_hero(i: int):
 	var rig := hero.find_children("*","Skeleton3D",true,false)[0] as Skeleton3D
 	gait = CrewMotion.new()
 	gait.bind(rig,anim,i)
+	if is_instance_valid(stride): gait.carry_on(stride)
 	action_time = 0
 	status.text = NAMES[i] + " | Arrows: move | Shift: sprint | Space: action"
 	play_loop("Idle")
@@ -162,13 +194,31 @@ func play_action():
 func _unhandled_key_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE:
 		play_action()
+# How far to move a pig at `at` so it clears a round prop. A head-on walk
+# drifts to one side, so the pig rounds the prop instead of sticking to it.
+static func clear_of(at: Vector3, base: Vector3, radius: float, height: float, going: Vector3) -> Vector3:
+	if at.y > base.y+height-0.15 or at.y < base.y-1.4: return Vector3.ZERO
+	var away := (at-base).slide(Vector3.UP)
+	var overlap := radius-away.length()
+	if overlap <= 0.0: return Vector3.ZERO
+	var out := away.normalized() if away.length() > 0.001 else Vector3.RIGHT
+	var side := out.cross(Vector3.UP)
+	if going.length() > 0.5 and out.dot(going.normalized()) < -0.97:
+		out = (out+side*(0.35 if side.dot(going) >= 0.0 else -0.35)).normalized()
+	return out*overlap
+
 # Integral of a constant-rate change followed by constant velocity.
 func ramp_distance(v: Vector3, goal: Vector3, rate: float, dt: float) -> Vector3:
 	var time := minf(dt,v.distance_to(goal)/rate)
 	return (v+v.move_toward(goal,rate*dt))*0.5*time + goal*(dt-time)
 
 func travel(delta: float):
-	var axis := (Input.get_vector("ui_left","ui_right","ui_up","ui_down")+touch_dir).limit_length()
+	var keys := key_direction()
+	if parked_left > 0.0:
+		parked_left -= delta
+		if keys.distance_to(parked) < 0.2: keys = Vector2.ZERO
+		else: parked_left = 0.0
+	var axis := (keys+touch_dir).limit_length()
 	var sprinting := sprint_enabled or Input.is_physical_key_pressed(KEY_SHIFT)
 	var goal := Vector3(axis.x,0,axis.y)*(SPRINT_SPEED if sprinting else WALK_SPEED)
 	# Brake sideways independently. Turning a corner must not carry the

@@ -31,7 +31,8 @@ func build_course():
 	city.arrows(Vector3(0,0,8.53))
 	add_child(barricade)
 	barricade.position = Vector3(0,1.05,11.25)
-	city.collider(barricade,Vector3(6.6,2.1,0.45))
+	# Wider than the deck, so nobody can hop around the end in mid-air.
+	city.collider(barricade,Vector3(10.4,2.1,0.45))
 	for i in range(6):
 		city.block(barricade,Vector3(0,0.86-0.342*i,0),Vector3(6.3,0.32,0.42), Color("b33e57") if i%2 else Color("ee645c"))
 	for x in [-2.88,2.88]:
@@ -65,6 +66,8 @@ func build_course():
 	city.block(bot,Vector3(0,0,0.41),Vector3(0.62,0.12,0.09),City.RED,true)
 	bot_hit_area = city.rim(city,Vector3(-3,0.05,-11.45),0.75,City.RED)
 	tick_course(0.0)
+
+func smooth_parts() -> Array: return [bot,bot_hit_area]
 
 func begin_level():
 	super.begin_level()
@@ -150,7 +153,8 @@ func hint() -> String:
 	if step==0: return "Porkchop (2)   /   Space by the red shutters"
 	if step==1:
 		if hero.position.z>7.6: return "Keep moving forward. Jump (J) at the white edge."
-		if banked: return "Watch the copper bank turn the ball."
+		if banked or (first_lever and practice_ball.linear_velocity.length()>0.3):
+			return "Watch the copper bank turn the ball."
 		if practice_ball.position.distance_to(home)>0.12 and practice_ball.linear_velocity.length()<0.3:
 			return "Press B to reset the ball and line up again."
 		if lined_up():

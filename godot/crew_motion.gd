@@ -34,6 +34,11 @@ func bind(rig: Skeleton3D, animator: AnimationPlayer, index: int):
 		arms.append(rig.find_bone("Arm"+suffix))
 	rig.add_child(self)
 
+# Pick up mid-stride where the previous pig left off.
+func carry_on(from):
+	for key in ["phase","blend","dash","lean","pitch","air","climb","lead","was_grounded"]:
+		set(key,from.get(key))
+
 func sample(dt: float, speed: float, yaw_rate: float, floor_contact: bool, vertical: float, acting: bool, pace: float, sprint: float):
 	var intensity := clampf(speed/pace,0.0,1.0)
 	dash = clampf((speed-pace)/(sprint-pace),0.0,1.0)

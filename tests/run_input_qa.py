@@ -2,11 +2,13 @@
 Usage: python3 tests/run_input_qa.py /path/to/existing/godot /path/to/work/sandbox
 Never starts the editor, imports assets, exports, or accesses campaign saves.
 """
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 
+binary = os.environ.get("GODOT") or shutil.which("godot") or "/Applications/Godot.app/Contents/MacOS/Godot"
 repo = Path(__file__).resolve().parents[1]
 cache_source = Path(sys.argv[1]).resolve()
 sandbox = Path(sys.argv[2]).resolve()
@@ -26,7 +28,7 @@ shutil.copy2(repo / "tests/playground_input_qa.gd", sandbox)
 )
 for launch in [1, 2]:
     result = subprocess.run(
-        ["godot", "--headless", "--path", str(sandbox), "--script",
+        [binary, "--headless", "--path", str(sandbox), "--script",
          "res://playground_input_qa.gd"],
         capture_output=True, text=True, timeout=15,
     )

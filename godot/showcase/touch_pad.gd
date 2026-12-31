@@ -26,11 +26,15 @@ func clear():
 		level.touch_dir = Vector2.ZERO
 		level.sprint_button.set_pressed_no_signal(false)
 		level.sprint_enabled = false
+	if contacts.values().has(JUMP) and is_instance_valid(level): level.jump_held = false
 	contacts.clear()
 	owner_id = EMPTY
 	knob = Vector2.ZERO
 	fast = false
 	queue_redraw()
+
+func has_ball() -> bool:
+	return level.get("has_ball") != false
 
 func steer(at: Vector2):
 	var offset := at-BASE
@@ -50,6 +54,7 @@ func contact(id: int, at: Vector2, down: bool) -> bool:
 			owner_id = EMPTY
 		elif not contacts.has(id):
 			return false
+		if contacts.get(id)==JUMP: level.jump_held = false
 		contacts.erase(id)
 		queue_redraw()
 		return true
@@ -61,11 +66,12 @@ func contact(id: int, at: Vector2, down: bool) -> bool:
 		return true
 	if at.distance_to(JUMP)<=70:
 		contacts[id] = JUMP
+		level.jump_held = true
 		level.request_jump()
 	elif at.distance_to(ACT)<=61:
 		contacts[id] = ACT
 		level.play_action()
-	elif at.distance_to(RESET)<=46:
+	elif has_ball() and at.distance_to(RESET)<=46:
 		contacts[id] = RESET
 		level.reset_ball()
 	else:
@@ -110,4 +116,4 @@ func _draw():
 	draw_circle(BASE+knob,11,color,true,-1,true)
 	draw_key(JUMP,67,MINT,"JUMP",24)
 	draw_key(ACT,58,PINK,"ACT",22)
-	draw_key(RESET,43,GOLD,"BALL",17)
+	if has_ball(): draw_key(RESET,43,GOLD,"BALL",17)

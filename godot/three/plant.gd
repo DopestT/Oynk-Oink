@@ -1,5 +1,4 @@
 extends "res://power_plant_run.gd"
-const Tour = preload("res://three/tour.gd")
 
 func _ready():
 	super._ready()
