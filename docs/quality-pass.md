@@ -29,7 +29,7 @@ as a test; it fails on the build before this one.
 ## Seen, not changed
 - String lights and bunting hang between the camera and the pig in Alley and Festival Square.
 - The EXIT sign sits behind the objective panel from the last checkpoint.
-- The rebuilt Morning Rush draws 4.2 million triangles a frame (the others 150 to 225 thousand)
+- The rebuilt Morning Rush draws about 5 million triangles a frame (the others 150 to 225 thousand)
   and takes about 2 s to load here (the others about 0.2 s). Too heavy for a phone as it is.
 - In that level the tram, the swinging sign and the bells follow `tram_clock` from `_process()`,
   so they still move in 60 steps a second.
