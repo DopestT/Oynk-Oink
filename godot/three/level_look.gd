@@ -426,7 +426,9 @@ func dress_city():
 	city_count = city.get_child_count()
 	accents(city)
 	if theme == "alley": alley_props()
-	elif theme == "rush": rush_props()
+	elif theme == "rush":
+		rush_props()
+		rush_life()
 	elif theme == "festival": festival_props()
 
 func retint_decks(city: Node3D):
@@ -757,6 +759,50 @@ func rush_props():
 		bird.position = Vector3(-30+i*9.0, 9.0+i%3*1.5, -18-i*2.0)
 		birds.append(bird)
 
+func rush_life():
+	# Flower boxes under the windows.
+	var boxes := []
+	var petals := {Color("ff6f91"): [], Color("ffd166"): [], Color("ffffff"): [], Color("b28dff"): []}
+	var keys := petals.keys()
+	var leaves := []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for side: int in [-1,1]:
+		for i in range(8):
+			var z := 15.0 - i*5.0
+			for col: int in [-1,1]:
+				var at := Vector3(side*8.45, 0.25, z+1.02*col)
+				boxes.append(spot(at, Vector3(0.35,0.22,1.3)))
+				for k in range(5):
+					leaves.append(spot(at+Vector3(0,0.16,-0.5+k*0.25), Vector3(0.3,0.18,0.24)))
+					petals[keys[rng.randi()%keys.size()]].append(spot(at+Vector3(rng.randf_range(-0.08,0.08),0.28,-0.5+k*0.25), Vector3.ONE*0.11))
+	scatter(box_mesh(), soft(Color("c0563d")), boxes, true)
+	scatter(ball_mesh(6), soft(Color("3fae6a")), leaves)
+	for c in keys:
+		scatter(ball_mesh(6), soft(c, 0.15), petals[c])
+	# Bright pennants strung along the rails.
+	var colors := [Color("ff6f91"), Color("ffd166"), Color("54c6ef"), Color("6fe3a6")]
+	var flags := {}
+	for c in colors: flags[c] = []
+	for side: int in [-1,1]:
+		for i in range(40):
+			var z := 16.0 - i*0.9
+			flags[colors[i%4]].append(Transform3D(Basis.from_euler(Vector3(0,PI/2,PI/4)).scaled(Vector3(0.22,0.22,0.02)), Vector3(side*7.55,0.95,z)))
+	for c in colors:
+		scatter(box_mesh(), soft(c, 0.1), flags[c])
+	# A hot air balloon drifting far off.
+	var balloon := Node3D.new()
+	add_child(balloon)
+	balloon.position = Vector3(-26,17,-48)
+	var envelope := Art.oval(balloon, Vector3.ZERO, Vector3(2.4,2.9,2.4), Color("ff8a5c"))
+	for k in range(4):
+		var band := Art.cylinder(balloon, Vector3(0,-1.4+k*0.9,0), 2.4-absf(k-1.5)*0.45, 0.35, [Color("ffd166"),Color("54c6ef")][k%2])
+		band.material_override.metallic = 0.0
+	Art.box(balloon, Vector3(0,-3.6,0), Vector3(0.8,0.6,0.8), Color("8a5a3a"))
+	envelope.material_override.roughness = 0.8
+	balloon.set_meta("drift", true)
+	birds.append(balloon)
+
 func cone_mesh(radius: float, height: float) -> CylinderMesh:
 	var m := CylinderMesh.new()
 	m.top_radius = 0.0
@@ -998,6 +1044,10 @@ func _process(dt: float):
 		rig.rotation = Vector3(-0.75 + 0.18*sin(clock*0.9+ph), -side*PI/2 + 0.5*sin(clock*0.6+ph), 0)
 	for i in range(birds.size()):
 		var bird := birds[i]
+		if bird.has_meta("drift"):
+			bird.position.x += dt*0.35
+			bird.position.y = 17.0 + 0.6*sin(clock*0.3)
+			continue
 		bird.position.x += dt*(2.2+0.3*i)
 		if bird.position.x > 45: bird.position.x = -45
 		var flap := 0.5*sin(clock*9.0+i)
