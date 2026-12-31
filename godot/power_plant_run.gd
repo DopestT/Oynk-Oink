@@ -22,6 +22,7 @@ var sparks := preload("res://game/show_fx.gd").new()
 var strike := preload("res://game/kick_impact.gd").new()
 var secret_found := false
 var recovery_left := 0.0
+var feel := preload("res://game/body_feel.gd").new()
 var level_time := 0.0
 var level_started := false
 var level_finished := false
@@ -101,7 +102,11 @@ func _process(delta):
 	jump_queue = maxf(0.0, jump_queue - delta)
 	ledge_grace = maxf(0.0, ledge_grace - delta)
 	notice_left = maxf(0.0, notice_left - delta)
+	var prior_landings := landing_count
 	super._process(delta)
+	if landing_count != prior_landings: feel.land(landing_strength * 8.0)
+	if prior_damage != damage_count: feel.reset(hero)
+	feel.update(hero, delta, Vector2(move_velocity.x, move_velocity.z).length(), turn_rate, grounded)
 	if grounded:
 		ledge_grace = 0.0
 		if jump_queue > 0.0:
@@ -173,6 +178,7 @@ func reset_movement_input():
 	if is_instance_valid(hud.pad): hud.pad.clear()
 	jump_queue = 0.0
 	ledge_grace = 0.0
+	jump_held = false
 
 func request_jump():
 	if not level_started or level_finished: return
@@ -182,6 +188,7 @@ func request_jump():
 		jump_queue = 0.0
 		super.request_jump()
 		cues.cue("jump")
+		feel.takeoff()
 	elif jump_speed <= 0.0:
 		jump_queue = BUFFER
 
@@ -291,6 +298,8 @@ func format_time(t: float) -> String:
 	return "%d:%02d.%02d" % [ticks / 6000, (ticks / 100) % 60, ticks % 100]
 
 func _unhandled_key_input(event):
+	if event is InputEventKey and event.keycode == KEY_J and not event.echo:
+		jump_held = event.pressed and level_started and not level_finished
 	if not (event is InputEventKey and event.pressed and not event.echo): return
 	if event.keycode == KEY_R:
 		restart_level()

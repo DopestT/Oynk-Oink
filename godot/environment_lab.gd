@@ -14,6 +14,8 @@ var checkpoint: MeshInstance3D
 var respawn := Vector3.ZERO
 var damage_count := 0
 var jump_speed := 0.0
+# Set only by a held key, so direct jump calls keep the tested arc.
+var jump_held := false
 var grounded := true
 var landing_elapsed := 1.0
 var landing_strength := 0.0
@@ -79,7 +81,8 @@ func _process(delta):
 	var start = hero.position
 	travel(delta)
 	var desired = hero.position - start
-	jump_speed -= 18.0 * delta
+	# A short hang at the top while jump is held. Taps keep the old arc.
+	jump_speed -= 18.0 * delta * (0.7 if jump_held and not grounded and absf(jump_speed) < 1.8 else 1.0)
 	var impact_speed = -jump_speed
 	desired.y = jump_speed * delta
 	walker.position = start

@@ -32,6 +32,9 @@ var grace := 0.0
 var buffered := 0.0
 var invincible := 0.0
 var camera_goal := Vector3.ZERO
+var camera_lead := Vector3.ZERO
+var feel := preload("res://game/body_feel.gd").new()
+var jump_held := false
 var home := Vector3.ZERO
 var checkpoint := START
 var on_ground := false
@@ -76,7 +79,10 @@ func _ready():
 		city.rim(practice_ball,Vector3(0,side*0.14,0),0.39,City.INK)
 	var jump := Button.new()
 	jump.text = "Jump (J)"
-	jump.button_down.connect(request_jump)
+	jump.button_down.connect(func():
+		jump_held = true
+		request_jump())
+	jump.button_up.connect(func(): jump_held = false)
 	sprint_button.get_parent().add_child(jump)
 	status.get_parent().add_child(energy_label)
 	add_child(hud)
@@ -116,6 +122,7 @@ func reset_movement_input():
 	if is_instance_valid(hud.pad): hud.pad.clear()
 	grace = 0
 	buffered = 0
+	jump_held = false
 
 func request_jump():
 	if level_started and not level_finished and respawn_delay <= 0:
@@ -179,7 +186,7 @@ func revive():
 	hero.position = checkpoint
 	walker.velocity = Vector3.ZERO
 	hero.show()
-	hero.scale = Vector3.ONE
+	feel.reset(hero)
 	jumping = false
 	on_ground = false
 	landing = 0
@@ -219,19 +226,25 @@ func _physics_process(dt):
 		buffered = 0
 		jumping = true
 		cues.cue("jump")
+		feel.takeoff()
 	buffered = maxf(0,buffered-dt)
-	walker.velocity.y -= 18.0*dt
+	# A short hang at the top while jump is held. Taps keep the old arc.
+	var gravity := 18.0
+	if jump_held and jumping and absf(walker.velocity.y) < 1.8: gravity *= 0.7
+	walker.velocity.y -= gravity*dt
+	var fall := -walker.velocity.y
 	walker.move_and_slide()
 	var grounded := walker.is_on_floor()
 	if grounded and not on_ground and jumping:
 		landing = 0.21
+		feel.land(fall)
+		if fall > 5.0: fx.fire(walker.position+Vector3.UP*0.05,6,1.1)
 	if grounded: jumping = false
 	on_ground = grounded
 	hero.position = walker.position
 	pose_after_move(dt,hero.position-before,on_ground,walker.velocity.y)
 	landing = maxf(0,landing-dt)
-	var weight := sin(PI*landing/0.21)*0.068
-	hero.scale = Vector3(1+weight*0.4,1-weight,1+weight*0.4)
+	feel.update(hero,dt,Vector2(move_velocity.x,move_velocity.z).length(),turn_rate,on_ground)
 	if hero.position.y < -2.0:
 		die("Missed the landing",true)
 		return
@@ -259,8 +272,13 @@ func _physics_process(dt):
 
 func frame(dt: float, snap: bool):
 	var dest := Vector3(hero.position.x*0.88, maxf(0,hero.position.y-0.7)*0.46, hero.position.z-1.22)
-	dest += Vector3(move_velocity.x*0.085,0,move_velocity.z*0.065)
+	# Lead along the run, eased on its own so starts and stops don't jolt the view.
+	var lead := Vector3(move_velocity.x*0.1,0,move_velocity.z*0.2)
+	camera_lead = lead if snap else camera_lead.lerp(lead,1.0-exp(-3.5*dt))
+	dest += camera_lead
 	camera_goal = dest if snap else camera_goal.lerp(dest,1.0-exp(-10.0*dt))
+	var pace := clampf((Vector2(move_velocity.x,move_velocity.z).length()-WALK_SPEED)/(SPRINT_SPEED-WALK_SPEED),0.0,1.0)
+	if not snap: camera.fov = lerpf(camera.fov,58.0+4.0*pace,1.0-exp(-4.0*dt))
 	camera.position = camera_goal + Vector3(0,6.3,7.2)
 	camera.look_at(camera_goal+Vector3.UP*0.33)
 
@@ -298,6 +316,8 @@ func advance():
 		Tour.go(self,number+1 if number<Tour.SCENES.size() else 1)
 
 func _unhandled_key_input(event):
+	if event is InputEventKey and event.keycode == KEY_J and not event.echo:
+		jump_held = event.pressed
 	if not (event is InputEventKey and event.pressed and not event.echo): return
 	if event.keycode == KEY_R:
 		restart_level()
