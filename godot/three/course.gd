@@ -82,7 +82,7 @@ func _ready():
 	add_child(hud)
 	hud.build(self)
 	status.get_parent().hide()
-	get_window().title = "OINKOYNK    •    %d / 3    %s" % [number,title]
+	get_window().title = "OINKOYNK    •    %d / %d    %s" % [number,Tour.SCENES.size(),title]
 	camera.fov = 48
 	camera.position = START+Vector3(-1.5,1.55,3.92)
 	camera.look_at(START+Vector3(-1.06,0.81,0))
@@ -278,7 +278,8 @@ func finish_level():
 	hud.dashboard.hide()
 	var scores: Dictionary = Tour.record(self,number)
 	finish_text.text = "LEVEL CLEAR    /    %s\n%d energy     %d hits     %d / 1 fuse" % [format_time(level_time),energy_tokens,damage_count,int(secret_found)]
-	if scores.size()==3 and number==3:
+	var count := Tour.SCENES.size()
+	if scores.size()==count and number==count:
 		var elapsed := 0.0
 		var hits := 0
 		var fuses := 0
@@ -286,7 +287,7 @@ func finish_level():
 			elapsed += s[0]
 			hits += s[1]
 			fuses += s[2]
-		finish_text.text += "\n\nALL THREE    /    %s\n%d hits     %d / 3 fuses" % [format_time(elapsed),hits,fuses]
+		finish_text.text += "\n\nALL FOUR    /    %s\n%d hits     %d / %d fuses" % [format_time(elapsed),hits,fuses,count]
 	finish_card.show()
 
 func restart_level():
@@ -294,7 +295,7 @@ func restart_level():
 
 func advance():
 	if level_finished:
-		Tour.go(self,3 if number==2 else 1)
+		Tour.go(self,number+1 if number<Tour.SCENES.size() else 1)
 
 func _unhandled_key_input(event):
 	if not (event is InputEventKey and event.pressed and not event.echo): return

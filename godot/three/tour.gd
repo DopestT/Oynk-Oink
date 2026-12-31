@@ -1,7 +1,7 @@
 extends RefCounted
 # This run lives on the SceneTree. Never open or mutate the Coffee save ledger.
-const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush.tscn"]
-const TITLES := ["Power Plant","Service Alley","Morning Rush"]
+const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush.tscn","res://three/festival.tscn"]
+const TITLES := ["Power Plant","Service Alley","Morning Rush","Festival Square"]
 const KEY := &"oinK_three_results"
 
 static func record(game: Node, number: int):

@@ -3,7 +3,7 @@ const Tour = preload("res://three/tour.gd")
 
 func _ready():
 	super._ready()
-	get_window().title = "OINKOYNK    •    1 / 3    Power Plant"
+	get_window().title = "OINKOYNK    •    1 / %d    Power Plant" % Tour.SCENES.size()
 	var button: Button = finish_card.find_children("*", "Button", true, false)[0]
 	button.pressed.disconnect(restart_level)
 	button.pressed.connect(advance)

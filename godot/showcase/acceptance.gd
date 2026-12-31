@@ -71,8 +71,10 @@ func run():
 	if failures==0: await alley()
 	if failures==0: await go_next(3)
 	if failures==0: await rush()
+	if failures==0: await go_next(4)
+	if failures==0: await festival()
 	if failures: quit(1); return
-	verify(app.stored and app.earned()==9 and app.total>0,"all nine medals saved")
+	verify(app.stored and app.earned()==12 and app.total>0,"all twelve medals saved")
 	await tap(KEY_ENTER)
 	await frames(40)
 	verify(app.ending and app.place==0 and current_scene.crew.size()==8,"ensemble finale")
@@ -85,13 +87,13 @@ func run():
 	var reader = App.new()
 	reader.path = profile
 	reader.load_records()
-	verify(reader.best==app.best and reader.earned()==9 and reader.volume==2,"reload persistent medals and times")
+	verify(reader.best==app.best and reader.earned()==12 and reader.volume==2,"reload persistent medals and times")
 	reader.save_records()
 	var torn := FileAccess.open(profile+str(reader.generation%2)+".json",FileAccess.WRITE)
 	torn.store_string('{"broken":')
 	torn.close()
 	reader.generation = 0
-	reader.best = [0,0,0]
+	reader.best = [0,0,0,0]
 	reader.load_records()
 	verify(reader.best==app.best and reader.generation==app.generation,"recover after interrupted write")
 	reader.free()

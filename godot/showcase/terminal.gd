@@ -3,6 +3,8 @@ const D = preload("res://showcase/design.gd")
 const Art = preload("res://game/art.gd")
 const City = preload("res://three/city.gd")
 const SPOT := Vector3(1.20,0,0)
+# Level rows in the chooser, in pixels apart.
+const ROW := 78
 var city := City.new()
 var cam := Camera3D.new()
 var ui := CanvasLayer.new()
@@ -143,33 +145,33 @@ func logo():
 		title.add_theme_constant_override("outline_size",4)
 		title.add_theme_color_override("font_outline_color",D.NIGHT)
 	D.label(ui,Vector2(65,163),"OYNKOPOLIS",26,D.SEA,1.15,12)
-	for i in range(3):
+	for i in range(D.TRACK.size()):
 		var stripe := D.panel(ui,Rect2(457+i*35,174,26,8),D.TRACK[i],1)
 		stripe.rotation_degrees = -4
 
 func draw_map():
 	logo()
 	D.label(ui,Vector2(62,235),"CHOOSE A LEVEL",15,D.LILAC,0.87,3)
-	D.label(ui,Vector2(414,235),"%d / 9 MEDALS" % director.earned(),15,D.SUN,0.85,1)
-	active_row = D.panel(ui,Rect2(55,277,515,83),D.SEA,18)
-	for i in range(3):
-		var row := D.button(ui,Rect2(59,281+94*i,507,75),"",director.launch.bind(i+1),D.INK)
+	D.label(ui,Vector2(414,235),"%d / %d MEDALS" % [director.earned(),director.medal_count()],15,D.SUN,0.85,1)
+	active_row = D.panel(ui,Rect2(55,277,515,76),D.SEA,18)
+	for i in range(D.TITLES.size()):
+		var row := D.button(ui,Rect2(59,281+ROW*i,507,68),"",director.launch.bind(i+1),D.INK)
 		rows.append(row)
 		row.name = "Level%d" % (i+1)
 		row.add_theme_stylebox_override("hover",D.box(Color("2e3557"),14))
 		row.add_theme_stylebox_override("pressed",D.box(Color("404779"),14))
 		row.mouse_entered.connect(focus.bind(i))
-		D.label(row,Vector2(18,17),"0%d"%(i+1),28,D.TRACK[i],1.15)
-		D.label(row,Vector2(83,9),D.TITLES[i],21,D.PAPER,0.82)
-		var score: String = "Best    "+D.time(director.best[i]) if director.best[i] else ["Restore power","Open the route","Catch the first tram"][i]
-		D.label(row,Vector2(84,40),score,15,D.LILAC,0.35)
+		D.label(row,Vector2(18,13),"0%d"%(i+1),28,D.TRACK[i],1.15)
+		D.label(row,Vector2(83,6),D.TITLES[i],21,D.PAPER,0.82)
+		var score: String = "Best    "+D.time(director.best[i]) if director.best[i] else ["Restore power","Open the route","Catch the first tram","Wake the parade"][i]
+		D.label(row,Vector2(84,36),score,15,D.LILAC,0.35)
 		for k in range(3):
 			var won = [director.best[i],director.fuses&(1<<i),director.clean&(1<<i)][k]
-			var diamond := D.panel(row,Rect2(388+39*k,25,19,19),D.SUN if won else Color("394361"),4)
+			var diamond := D.panel(row,Rect2(388+39*k,22,19,19),D.SUN if won else Color("394361"),4)
 			diamond.rotation_degrees = 45
 			D.panel(diamond,Rect2(5,5,9,9),D.PAPER if won else D.INK,2)
-	D.label(ui,Vector2(62,560),"Earn medals for a clear, the hidden fuse and a no-hit run.",15,D.LILAC,0.28)
-	play = D.button(ui,Rect2(59,612,507,70),"",play_now,D.SEA,20)
+	D.label(ui,Vector2(62,598),"Earn medals for a clear, the hidden fuse and a no-hit run.",15,D.LILAC,0.28)
+	play = D.button(ui,Rect2(59,628,507,64),"",play_now,D.SEA,20)
 	play.name = "Play"
 	focus(director.next_level()-1)
 	D.button(ui,Rect2(59,714,99,45),"Quit",director.close_game)
@@ -183,8 +185,8 @@ func draw_map():
 	D.label(ui,Vector2(816,748),"← →    Crew      Space    Preview ability",15,D.PAPER,0.55).add_theme_constant_override("outline_size",5)
 
 func focus(i: int):
-	index = posmod(i,3)
-	active_row.position.y = 277+94*index
+	index = posmod(i,D.TITLES.size())
+	active_row.position.y = 277+ROW*index
 	active_row.add_theme_stylebox_override("panel",D.box(D.TRACK[index],18))
 	var verb := "Replay" if director.best[index] else "Continue" if director.clear_count() and index==director.next_level()-1 else "Play"
 	play.text = verb+"     /     "+D.TITLES[index]+"     →"
@@ -194,15 +196,15 @@ func play_now(): director.launch(index+1)
 func draw_end():
 	D.label(ui,Vector2(62,79),"OINKOYNK     /     OYNKOPOLIS",18,D.PETAL,1.0,3)
 	D.label(ui,Vector2(56,126),"City lights",76,D.PAPER,1.4)
-	D.label(ui,Vector2(62,238),"Power restored. The bakery is open.\nThe first tram is running across the city.",22,D.SEA,0.54)
-	for i in range(3):
-		var line := D.panel(ui,Rect2(60,347+i*64,483,54),D.INK)
-		D.label(line,Vector2(16,11),"0%d    %s" % [i+1,D.TITLES[i]],20,D.TRACK[i])
-		D.label(line,Vector2(363,12),D.time(director.best[i]),19,D.PAPER)
+	D.label(ui,Vector2(62,238),"Power restored. The bakery is open.\nThe first tram runs and the parade is back.",22,D.SEA,0.54)
+	for i in range(D.TITLES.size()):
+		var line := D.panel(ui,Rect2(60,347+i*52,483,46),D.INK)
+		D.label(line,Vector2(16,8),"0%d    %s" % [i+1,D.TITLES[i]],20,D.TRACK[i])
+		D.label(line,Vector2(363,9),D.time(director.best[i]),19,D.PAPER)
 	D.label(ui,Vector2(62,320),"PERSONAL BESTS",14,D.LILAC,0.8,3)
-	var recap := "Tour    "+D.time(director.total) if director.total else "Three levels cleared"
-	D.label(ui,Vector2(62,562),recap+"       /       %d of 9 medals" % director.earned(),20,D.SUN)
-	D.label(ui,Vector2(62,603),"All nine medals. A perfect city!" if director.earned()==9 else "Replay a level to collect the remaining medals.",16,D.LILAC,0.35)
+	var recap := "Tour    "+D.time(director.total) if director.total else "All four levels cleared"
+	D.label(ui,Vector2(62,562),recap+"       /       %d of %d medals" % [director.earned(),director.medal_count()],20,D.SUN)
+	D.label(ui,Vector2(62,603),"Every medal. A perfect city!" if director.earned()==director.medal_count() else "Replay a level to collect the remaining medals.",16,D.LILAC,0.35)
 	D.button(ui,Rect2(60,676,483,64),"Level select      /      Return",director.home,D.SEA,21)
 	for i in range(8):
 		var model := make_actor(i)

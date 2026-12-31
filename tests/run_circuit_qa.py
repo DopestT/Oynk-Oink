@@ -32,7 +32,7 @@ def main():
             failed.append(tag)
 
     check("power-plant", [sys.executable, "tests/run_power_plant_qa.py"], "Passed 25 of 25 runs")
-    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 9 of 9 runs")
+    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 10 of 10 runs")
     check("input", [sys.executable, "tests/run_input_qa.py", str(GAME), str(logs/"controller")], "FAILURES=0")
     for rate in (30, 60, 120):
         for script, expected in [
@@ -48,7 +48,7 @@ def main():
                     "res://showcase/touch_test.gd", "--quit-after", "1600"], "TOUCH_FAILURES=0")
     if failed:
         raise SystemExit("Failed " + ", ".join(failed))
-    print("Verified 46 runs (25 plant, 9 trilogy, 2 input, 3 motion, 3 precision, 3 campaign, 1 touch)")
+    print("Verified 47 runs (25 plant, 10 trilogy, 2 input, 3 motion, 3 precision, 3 campaign, 1 touch)")
 
 
 if __name__ == "__main__":

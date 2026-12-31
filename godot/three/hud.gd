@@ -1,4 +1,5 @@
 extends "res://power_plant_hud.gd"
+const Tour = preload("res://three/tour.gd")
 
 func info_card(finish: bool) -> PanelContainer:
 	var card := PanelContainer.new()
@@ -15,7 +16,7 @@ func info_card(finish: bool) -> PanelContainer:
 	stack.add_theme_constant_override("separation",14)
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	card.add_child(stack)
-	label(stack,"OINKOYNK      /      OYNKOPOLIS       0%d   OF   03" % level.number,16,level.theme_color,true)
+	label(stack,"OINKOYNK      /      OYNKOPOLIS       0%d   OF   0%d" % [level.number,Tour.SCENES.size()],16,level.theme_color,true)
 	label(stack,level.title.to_upper(),46,CREAM,true)
 	if finish:
 		level.finish_text = label(stack,"",21,MINT,true)
@@ -27,7 +28,8 @@ func info_card(finish: bool) -> PanelContainer:
 	button.custom_minimum_size = Vector2(0,53)
 	button.text = "START RUN    /    RETURN"
 	if finish:
-		button.text = "03    MORNING RUSH    /    RETURN" if level.number == 2 else "PLAY FROM LEVEL 1    /    RETURN"
+		var last: bool = level.number >= Tour.SCENES.size()
+		button.text = "PLAY FROM LEVEL 1    /    RETURN" if last else "0%d    %s    /    RETURN" % [level.number+1,Tour.TITLES[level.number].to_upper()]
 		button.pressed.connect(level.advance)
 	else:
 		button.pressed.connect(level.begin_level)

@@ -1,4 +1,4 @@
-"""Exercise the three-level playtest at several frame rates on an imported Godot checkout."""
+"""Exercise the four-level playtest at several frame rates on an imported Godot checkout."""
 from pathlib import Path
 import shutil, os, subprocess, sys, tempfile
 
@@ -31,7 +31,7 @@ def run(script, fps, extra, success):
 if __name__ == "__main__":
     results = [run("route", rate, flags, "TOUR_FAILURES=0") for rate in (30,60,120)
                for flags in ([],["--bonus"])]
-    for shortcut in ["--alley","--rush"]:
+    for shortcut in ["--alley","--rush","--festival"]:
         results.append(run("route",60,[shortcut,"--bonus"],"TOUR_FAILURES=0"))
     results.append(run("recovery",60,[],"RECOVERY_FAILURES=0"))
     print(f"Passed {sum(results)} of {len(results)} runs")

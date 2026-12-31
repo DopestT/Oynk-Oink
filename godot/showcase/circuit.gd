@@ -10,7 +10,7 @@ var busy := false
 var generation := 0
 var path := "user://circuit"
 var stored := true
-var best := [0,0,0]
+var best := [0,0,0,0]
 var fuses := 0
 var clean := 0
 var volume := 2
@@ -69,8 +69,10 @@ func valid(data: Variant) -> bool:
 	for k in ["revision","fuses","clean","volume"]:
 		if not (data.get(k) is float or data.get(k) is int): return false
 		if data[k]<0 or data[k]!=floor(data[k]): return false
-	if data.volume>2 or data.clean>7 or data.fuses>7: return false
-	if not data.get("best") is Array or data.best.size()!=3: return false
+	var top := (1<<Tour.SCENES.size())-1
+	if data.volume>2 or data.clean>top or data.fuses>top: return false
+	# Saves from the three-level build stay valid; the new level starts unplayed.
+	if not data.get("best") is Array or data.best.size()<3 or data.best.size()>Tour.SCENES.size(): return false
 	for t in data.best:
 		if not (t is int or t is float) or t<0 or t>86400000 or floor(t)!=t: return false
 	return true
@@ -88,7 +90,7 @@ func load_records():
 		var data := read_slot(slot)
 		if data.is_empty() or int(data.revision)<=generation: continue
 		generation = int(data.revision)
-		for i in range(3): best[i] = int(data.best[i])
+		for i in range(best.size()): best[i] = int(data.best[i]) if i<data.best.size() else 0
 		clean = int(data.clean)
 		fuses = int(data.fuses)
 		volume = int(data.volume)
@@ -106,16 +108,19 @@ func save_records():
 	if stored: generation = next
 
 func next_level() -> int:
-	for i in range(3):
+	for i in range(best.size()):
 		if best[i]==0: return i+1
 	return 1
 
 func clear_count() -> int:
-	return 3-best.count(0)
+	return best.size()-best.count(0)
+
+func medal_count() -> int:
+	return best.size()*3
 
 func earned() -> int:
 	var count := 0
-	for i in range(3):
+	for i in range(best.size()):
 		count += ((clean>>i)&1)+((fuses>>i)&1)
 	return count+clear_count()
 
@@ -128,12 +133,12 @@ func finish(game, number: int, scores: Dictionary):
 	if game.damage_count==0: clean |= 1<<i
 	save_records()
 	total = 0
-	if scores.size()==3:
+	if scores.size()==best.size():
 		for entry in scores.values(): total += roundi(entry[0]*100)
-	if number==3:
+	if number==best.size():
 		var button: Button = game.finish_card.find_children("*","Button",true,false)[0]
-		button.text = "CITY LIGHTS     /     RETURN" if clear_count()==3 else "LEVEL SELECT     /     RETURN"
-	hud_prompt.text = ("PERSONAL BEST" if record else "BEST   "+D.time(best[i]))+"     /     "+("%d OF 9 MEDALS" % earned()) if stored else "SAVE UNAVAILABLE    /    SESSION ONLY"
+		button.text = "CITY LIGHTS     /     RETURN" if clear_count()==best.size() else "LEVEL SELECT     /     RETURN"
+	hud_prompt.text = ("PERSONAL BEST" if record else "BEST   "+D.time(best[i]))+"     /     "+("%d OF %d MEDALS" % [earned(),medal_count()]) if stored else "SAVE UNAVAILABLE    /    SESSION ONLY"
 	hud_prompt.add_theme_stylebox_override("normal",D.box(D.NIGHT,12))
 	hud_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_prompt.position = Vector2(61,664)
@@ -155,7 +160,8 @@ func arrived():
 	dissolve = create_tween()
 	dissolve.tween_property(fade,"modulate:a",0.0,0.28)
 	dissolve.tween_callback(fade.hide)
-	tune(4 if ending else place)
+	# Tracks: 0 menu, 1-3 the first three levels, 4 the finale. Festival reuses 2.
+	tune(4 if ending else (2 if place==4 else place))
 
 func tune(index: int):
 	var song := "res://showcase/track%d.wav" % index
@@ -225,7 +231,7 @@ func launch(number: int):
 	load_scene(Tour.SCENES[number-1])
 
 func home(celebrate:=false):
-	ending = celebrate and clear_count()==3
+	ending = celebrate and clear_count()==best.size()
 	if get_tree().has_meta(Tour.KEY): get_tree().remove_meta(Tour.KEY)
 	load_scene(HOME)
 

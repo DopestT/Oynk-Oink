@@ -15,15 +15,7 @@ var shockwaves := 0
 func _ready():
 	super._ready()
 	select_hero(4)
-	get_window().title = "OINKOYNK    •    4 / 4    %s" % title
-	relabel(self)
 	hud.update_display()
-
-func relabel(n: Node):
-	for c in n.get_children():
-		if c is Label and c.text.contains("OF   03"):
-			c.text = c.text.replace("OF   03","OF   04")
-		relabel(c)
 
 func build_course():
 	number = 4
