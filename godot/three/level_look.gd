@@ -33,6 +33,12 @@ const THEMES := {
 		"fill": Color("8fbfff"), "fill_energy": 0.3, "rim": Color("fff6e0"), "rim_energy": 0.3,
 		"ambient": Color("c6dcff"), "ambient_energy": 0.36, "fog": Color("b9cdf5"), "fog_density": 0.0022,
 		"exposure": 0.9, "saturation": 1.16, "contrast": 1.06, "glow": 0.5, "stars": 0},
+	"run": {
+		"top": Color("3f8ef2"), "horizon": Color("ffe1bd"), "ground": Color("6f6a8a"), "curve": 0.11,
+		"sun": Color("ffe2b8"), "sun_energy": 1.7, "sun_angle": Vector3(-38,-32,0), "disk": 3.5,
+		"fill": Color("7fa8ff"), "fill_energy": 0.22, "rim": Color("fff0d8"), "rim_energy": 0.5,
+		"ambient": Color("a9c2ff"), "ambient_energy": 0.3, "fog": Color("9fc0f2"), "fog_density": 0.0075,
+		"exposure": 0.82, "saturation": 1.28, "contrast": 1.12, "glow": 0.45, "stars": 0},
 	"festival": {
 		"top": Color("120a30"), "horizon": Color("7b2b8f"), "ground": Color("12081f"), "curve": 0.15,
 		"sun": Color("bdb4ff"), "sun_energy": 0.55, "sun_angle": Vector3(-56,-28,0), "disk": 2.5,
@@ -81,6 +87,7 @@ func _ready():
 # stars, no stage-light beams and no anti-aliasing. Desktop gets 2x MSAA.
 # Pass --plain-levels after -- to skip this whole pass (for comparisons).
 var low := false
+var far_z := 0.0
 
 func particles(n: int) -> int:
 	return maxi(4, n/2) if low else n
@@ -403,7 +410,7 @@ func horizon():
 	while x < 110.0:
 		var w := rng.randf_range(6.0, 12.0)
 		var h := rng.randf_range(10.0, 34.0)
-		far.append(spot(Vector3(x, h*0.5-8.0, -88.0-rng.randf_range(0,10)), Vector3(w, h, 8)))
+		far.append(spot(Vector3(x, h*0.5-8.0, -88.0+far_z-rng.randf_range(0,10)), Vector3(w, h, 8)))
 		x += w + rng.randf_range(0.0, 3.0)
 	var shade: Color = cfg.horizon.darkened(0.55) if night else cfg.horizon.darkened(0.12).lerp(Color("9fb4dd"), 0.5)
 	var far_mat := soft(shade)
@@ -429,8 +436,9 @@ func horizon():
 	band_mat.albedo_texture = tex
 	var glow: Color = cfg.horizon
 	band_mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.22 if night else 0.12)
-	Art.shape(self, band, Vector3(0,4,-96), Color.WHITE).material_override = band_mat
+	Art.shape(self, band, Vector3(0,4,-96+far_z), Color.WHITE).material_override = band_mat
 	var halo_at := Vector3(-30,34,-95) if night else Vector3(8,9,-29)
+	if theme == "run": halo_at = Vector3(-30,38,-230)
 	if night:
 		var moon := Art.oval(self, halo_at, Vector3.ONE*3.2, Color("fff1d6"), 0.0, 2.2)
 		moon.material_override.disable_fog = true
@@ -486,6 +494,14 @@ func far_skyline(body: Color, windows: Color, depth: float, lit: float):
 
 func dress_city():
 	var city: Node3D = level.get("city")
+	if theme == "run":
+		# The run builds its own world; only the sky, far layers and light pass here.
+		far_z = -150.0
+		horizon()
+		clouds(Color("fffaf2"), 12, 26, -150)
+		glow_up(level, false)
+		accents(city)
+		return
 	stars(cfg.stars)
 	horizon()
 	match theme:

@@ -1,0 +1,47 @@
+extends SceneTree
+# Pictures of the rebuilt Morning Rush at a few points along the run.
+#   xvfb-run -a godot --rendering-driver opengl3 --path godot --resolution 1280x800 \
+#     --script res://tools/run_shots.gd -- /tmp/shots tag
+const SPOTS := [
+	["start", Vector3(0,0,13.0), 0.0, false],
+	["gaps", Vector3(0.2,0,2.6), 0.0, false],
+	["magnet", Vector3(-1.0,1.2,-13.4), 0.0, false],
+	["crossing", Vector3(0.6,1.2,-31.5), 3.1, false],
+	["wings", Vector3(-1.2,0,-49.0), 0.0, false],
+	["flight", Vector3(-3.6,5.4,-59.0), 0.0, true],
+	["billboard", Vector3(-5.4,6.6,-63.0), 0.0, true],
+	["sign", Vector3(0.6,3.2,-65.2), 0.0, false],
+	["finish", Vector3(0.6,0,-93.5), 0.0, false],
+]
+
+func _initialize():
+	run.call_deferred()
+
+func run():
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0] if args.size() > 0 else "user://shots"
+	var tag: String = args[1] if args.size() > 1 else "run"
+	DirAccess.make_dir_recursive_absolute(out)
+	var level: Node = load("res://three/rush_run.tscn").instantiate()
+	root.add_child(level)
+	current_scene = level
+	for i in range(10): await process_frame
+	level.begin_level()
+	for i in range(20): await physics_frame
+	for s in SPOTS:
+		var at: Vector3 = s[1]
+		level.walker.position = at
+		level.walker.velocity = Vector3.ZERO
+		level.hero.position = at
+		level.hero.rotation.y = PI
+		level.tram_clock = s[2]
+		if s[3]:
+			level.fly_left = 6.0
+			level.wings.show()
+			level.walker.velocity = Vector3(0,2.0,0)
+		level.frame(0.0, true)
+		for i in range(6 if s[3] else 30): await physics_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/run-%s-%s.png" % [out, s[0], tag])
+		print("SHOT ", s[0], " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	quit()
