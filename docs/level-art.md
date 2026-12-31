@@ -65,3 +65,15 @@ Sign texts (OINK DELI, 24 HR BUNS, SNOUT & CO, OINKFEST, PARADE) are original.
   three crew pigs cheering at the finish, swaying plants, blinking billboard bulbs.
 - Test: `godot --headless --fixed-fps 60 --path godot --script res://three/rush_run_route.gd`
   (add `-- --bonus` for the wings route). Pictures: `res://tools/run_shots.gd`.
+
+### Rebuilt Morning Rush made lighter (Dec 31)
+Same look, far less to draw. Triangles a frame (shadows included) and load time, measured with
+`tools/run_shots.gd` on the software renderer:
+- Before: 4.5 to 5.6 million triangles, 2.6 s to load.
+- After: 167 to 278 thousand triangles, about 0.5 s to load. Draw calls 198 to 590.
+How: hidden faces (building bottoms and backs, window backs) are left out, small and far pieces
+use a one-step bevel or a plain box, identical pieces share one mesh, far buildings, windows and
+roof clutter cast no shadow, the sun uses two shadow splits in this level, lamps and bulbs share
+one low-poly sphere, and the cheering crew is only drawn near the finish.
+The tram, the sign and the wings now blend between physics steps like the rest (see
+docs/quality-pass.md). `tools/tri_probe.gd` lists where the triangles go.

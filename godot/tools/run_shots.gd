@@ -22,8 +22,11 @@ func run():
 	var out: String = args[0] if args.size() > 0 else "user://shots"
 	var tag: String = args[1] if args.size() > 1 else "run"
 	DirAccess.make_dir_recursive_absolute(out)
+	var started := Time.get_ticks_msec()
 	var level: Node = load("res://three/rush_run.tscn").instantiate()
 	root.add_child(level)
+	await process_frame
+	print("LOAD_MS ", Time.get_ticks_msec()-started)
 	current_scene = level
 	for i in range(10): await process_frame
 	level.begin_level()
@@ -45,5 +48,6 @@ func run():
 		for i in range(6 if s[3] else 30): await physics_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/run-%s-%s.png" % [out, s[0], tag])
-		print("SHOT ", s[0], " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		print("SHOT ", s[0], " draws=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			" tris=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	quit()

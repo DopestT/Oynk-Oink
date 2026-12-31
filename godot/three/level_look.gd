@@ -124,6 +124,11 @@ func light_and_sky():
 			sun.shadow_blur = 1.4
 			sun.shadow_opacity = 0.82
 			sun.directional_shadow_max_distance = 38
+			if theme == "run":
+				# The run's long view would draw every caster four times; two
+				# shadow splits close to the pig look the same and cost half.
+				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+				sun.directional_shadow_max_distance = 30
 			sun.light_angular_distance = 0.6
 	# A soft fill from the camera side and a rim light from behind make the
 	# pigs pop off the floor without adding shadows.
