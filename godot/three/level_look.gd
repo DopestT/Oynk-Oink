@@ -377,6 +377,61 @@ func stars(count: int):
 	mat.disable_fog = true
 	scatter(ball_mesh(4), mat, spots)
 
+# Depth on the horizon: a far silhouette layer, a band of city glow and,
+# at night, a moon with a soft halo. In the morning the sun gets a halo.
+func horizon():
+	var night := theme != "rush"
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var far := []
+	var x := -110.0
+	while x < 110.0:
+		var w := rng.randf_range(6.0, 12.0)
+		var h := rng.randf_range(10.0, 34.0)
+		far.append(spot(Vector3(x, h*0.5-8.0, -88.0-rng.randf_range(0,10)), Vector3(w, h, 8)))
+		x += w + rng.randf_range(0.0, 3.0)
+	var shade: Color = cfg.horizon.darkened(0.55) if night else cfg.horizon.darkened(0.12).lerp(Color("9fb4dd"), 0.5)
+	var far_mat := soft(shade)
+	far_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	scatter(box_mesh(), far_mat, far)
+	var band := QuadMesh.new()
+	band.size = Vector2(260, 26)
+	var band_mat := StandardMaterial3D.new()
+	band_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	band_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	band_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	band_mat.disable_fog = true
+	var g := Gradient.new()
+	g.set_color(0, Color(1,1,1,0))
+	g.add_point(0.55, Color(1,1,1,1))
+	g.set_color(1, Color(1,1,1,0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill_from = Vector2(0,1)
+	tex.fill_to = Vector2(0,0)
+	tex.width = 4
+	tex.height = 64
+	band_mat.albedo_texture = tex
+	var glow: Color = cfg.horizon
+	band_mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.22 if night else 0.12)
+	Art.shape(self, band, Vector3(0,4,-96), Color.WHITE).material_override = band_mat
+	var halo_at := Vector3(-30,34,-95) if night else Vector3(8,9,-29)
+	if night:
+		var moon := Art.oval(self, halo_at, Vector3.ONE*3.2, Color("fff1d6"), 0.0, 2.2)
+		moon.material_override.disable_fog = true
+		moon.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var halo := QuadMesh.new()
+	halo.size = Vector2.ONE*(26.0 if night else 14.0)
+	var halo_mat := StandardMaterial3D.new()
+	halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	halo_mat.albedo_texture = puff_texture()
+	halo_mat.disable_fog = true
+	halo_mat.albedo_color = Color(1.0,0.92,0.8,0.35) if night else Color(1.0,0.95,0.8,0.45)
+	Art.shape(self, halo, halo_at+Vector3(0,0,0.5), Color.WHITE).material_override = halo_mat
+
 func clouds(color: Color, count: int, height: float, depth: float):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
@@ -417,6 +472,7 @@ func far_skyline(body: Color, windows: Color, depth: float, lit: float):
 func dress_city():
 	var city: Node3D = level.get("city")
 	stars(cfg.stars)
+	horizon()
 	match theme:
 		"alley":
 			far_skyline(Color("2c2350"), Color("ffcf8a"), -48, 0.45)
@@ -966,6 +1022,7 @@ func confetti():
 func dress_plant():
 	var yard: Node3D = level.get("yard")
 	stars(cfg.stars)
+	horizon()
 	far_skyline(Color("1a1d3d"), Color("7fd0ff"), -46, 0.3)
 	clouds(Color("3c3466"), 5, 24, -70)
 	glow_up(yard, true)

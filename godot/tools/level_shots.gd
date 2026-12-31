@@ -36,6 +36,11 @@ func run():
 		for i in range(6): await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s-%s-wide.png" % [out,key,tag])
+		eye.position = Vector3(2,3.5,14)
+		eye.look_at(Vector3(-2,7,-40))
+		for i in range(4): await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/%s-%s-sky.png" % [out,key,tag])
 		print("SHOT ",key)
 		level.queue_free()
 		for i in range(4): await process_frame
