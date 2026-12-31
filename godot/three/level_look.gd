@@ -839,7 +839,87 @@ func dress_plant():
 		gate_lamp = lamps[0]
 		gate_light = lamp(self, Vector3(0,2.2,9.6), Color("ff4969"), 2.2, 6.0)
 	var hazard: Node3D = level.get("hazard")
-	if hazard: lamp(hazard, Vector3(0,0.8,0), Color("ff4969"), 1.4, 3.0)
+	if hazard:
+		lamp(hazard, Vector3(0,0.8,0), Color("ff4969"), 1.4, 3.0)
+		chevrons(hazard.position, 1.25)
+	plant_yard_props()
+
+# Yellow and black warning stripes framing a hazard pad, flat on the floor.
+func chevrons(center: Vector3, half: float):
+	var yellow := []
+	var black := []
+	var i := 0
+	for side: int in [-1,1]:
+		for k in range(10):
+			var t := -half + (k+0.5)*half*0.2
+			var list := yellow if (k+i)%2==0 else black
+			list.append(spot(Vector3(center.x+t,0.014,center.z+side*half), Vector3(0.25,0.012,0.16), 0.5))
+			list.append(spot(Vector3(center.x+side*half,0.014,center.z+t), Vector3(0.16,0.012,0.25), 0.5))
+		i += 1
+	scatter(box_mesh(), soft(Color("ffc23d"), 0.25), yellow)
+	scatter(box_mesh(), soft(Color("141018")), black)
+
+func plant_yard_props():
+	# Ground beyond the deck plates, so the yard doesn't end in a void.
+	var ground := Art.box(self, Vector3(0,-0.06,0), Vector3(120,0.08,120), Color("141a30"))
+	textured(ground.material_override, 0.12, 0.92)
+	# Transformer banks outside the fence on both sides.
+	var bodies := []
+	var fins := []
+	var coils := []
+	for side: int in [-1,1]:
+		for i in range(4):
+			var at := Vector3(side*23.5, 1.1, -12.0 + i*7.0)
+			bodies.append(spot(at, Vector3(2.4,2.2,3.0)))
+			for f in range(6):
+				fins.append(spot(at+Vector3(-side*1.28,-0.1,-1.2+f*0.48), Vector3(0.16,1.8,0.08)))
+			for c in range(3):
+				coils.append(spot(at+Vector3(0,1.55,-0.9+c*0.9), Vector3(0.28,0.9,0.28)))
+	var steel := soft(Color("3a4566"))
+	steel.metallic = 0.55
+	steel.roughness = 0.45
+	textured(steel, 0.4, 0.5)
+	scatter(box_mesh(), steel, bodies, true)
+	scatter(box_mesh(), soft(Color("242a44")), fins)
+	var glass := CylinderMesh.new()
+	glass.top_radius = 0.35
+	glass.bottom_radius = 0.5
+	glass.height = 1.0
+	glass.radial_segments = 10
+	scatter(glass, soft(Color("63e8ff"), 1.4), coils)
+	# Cooling towers on the horizon with slow steam.
+	for x: float in [-34.0, 30.0]:
+		var tower := CylinderMesh.new()
+		tower.top_radius = 4.2
+		tower.bottom_radius = 6.0
+		tower.height = 16.0
+		tower.radial_segments = 24
+		var t := Art.shape(self, tower, Vector3(x,7.5,-38), Color("2b2f52"))
+		textured(t.material_override, 0.15, 0.9)
+		Art.cylinder(self, Vector3(x,15.6,-38), 4.3, 0.4, Color("ff4969")).material_override = soft(Color("ff4969"), 0.8)
+	steam_vents([Vector3(-34,16,-38), Vector3(30,16,-38)], Color(0.8,0.78,0.95,0.12))
+	# Light pools from tall yard lamps beyond the fence.
+	var pools := []
+	var heads := []
+	for side: int in [-1,1]:
+		for z: float in [-14.0, -2.0, 10.0]:
+			heads.append(spot(Vector3(side*20.6,6.2,z), Vector3(0.9,0.18,0.5)))
+			pools.append(spot(Vector3(side*20.2,-0.015,z), Vector3(4.0,0.01,4.0)))
+	scatter(box_mesh(), soft(Color("ffd9a0"), 2.2), heads)
+	var posts := []
+	for side: int in [-1,1]:
+		for z: float in [-14.0, -2.0, 10.0]:
+			posts.append(spot(Vector3(side*21.0,3.1,z), Vector3(0.18,6.2,0.18)))
+	scatter(box_mesh(), soft(Color("1c2238")), posts)
+	var pool_mat := soft(Color("ffcf7a"))
+	pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	pool_mat.albedo_color = Color(1.0,0.75,0.45,0.2)
+	pool_mat.albedo_texture = puff_texture()
+	var disc := PlaneMesh.new()
+	disc.size = Vector2.ONE
+	scatter(disc, pool_mat, pools)
 
 # ---------------------------------------------------------------- motion
 
