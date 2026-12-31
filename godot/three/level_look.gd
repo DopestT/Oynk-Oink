@@ -629,6 +629,52 @@ func alley_props():
 	scatter(box_mesh(), metal, units, true)
 	scatter(box_mesh(), soft(Color("3b3560")), pipes)
 	steam_vents([Vector3(-2.5,-5.2,6.2), Vector3(2.6,-5.2,-6.0), Vector3(-1.5,-5.2,-15.0)], Color(1,0.85,0.95,0.22))
+	fire_escapes([[-1,12.5],[1,2.5],[-1,-7.5],[1,-15.0]])
+	street_clutter()
+
+# Fire escapes on the alley walls: two landings, rails and a slanted stair.
+func fire_escapes(where: Array):
+	var decks := []
+	var rails := []
+	var stairs := []
+	for w in where:
+		var side: int = w[0]
+		var z: float = w[1]
+		for y: float in [0.6, 2.8]:
+			decks.append(spot(Vector3(side*7.95,y,z), Vector3(1.2,0.08,3.0)))
+			rails.append(spot(Vector3(side*7.37,y+0.5,z), Vector3(0.05,0.05,3.0)))
+			for k in range(5):
+				rails.append(spot(Vector3(side*7.37,y+0.25,z-1.45+k*0.725), Vector3(0.05,0.5,0.05)))
+		stairs.append(Transform3D(Basis.from_euler(Vector3(0.79,0,0)).scaled(Vector3(0.9,0.06,3.1)), Vector3(side*7.95,1.7,z)))
+	var iron := soft(Color("2a2140"))
+	iron.metallic = 0.6
+	iron.roughness = 0.5
+	scatter(box_mesh(), iron, decks, true)
+	scatter(box_mesh(), iron, rails)
+	scatter(box_mesh(), iron, stairs, true)
+
+func street_clutter():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var bins := []
+	var lids := []
+	var crates := []
+	var bags := []
+	for i in range(6):
+		var side := -1.0 if i%2==0 else 1.0
+		var z := 13.0 - i*5.5
+		bins.append(spot(Vector3(side*4.1,-4.55,z), Vector3(1.0,1.1,1.9)))
+		lids.append(spot(Vector3(side*4.1,-3.97,z), Vector3(1.06,0.08,1.96), 0.0, 0.08))
+		for k in range(3):
+			crates.append(spot(Vector3(side*4.2+rng.randf_range(-0.2,0.2),-4.75+k*0.62,z+2.0), Vector3(0.6,0.6,0.6), rng.randf_range(-0.4,0.4)))
+		for k in range(4):
+			bags.append(spot(Vector3(side*4.5+rng.randf_range(-0.3,0.3),-4.85,z-1.6+rng.randf_range(-0.4,0.4)), Vector3(0.6,0.42,0.55), rng.randf_range(0,3)))
+	scatter(box_mesh(), soft(Color("2f7a66")), bins, true)
+	scatter(box_mesh(), soft(Color("1f4f45")), lids)
+	var wood := soft(Color("a8794c"))
+	textured(wood, 1.5, 0.9)
+	scatter(box_mesh(), wood, crates, true)
+	scatter(ball_mesh(8), soft(Color("1b1a26")), bags)
 
 func steam_vents(spots: Array, tint: Color):
 	for at in spots:
