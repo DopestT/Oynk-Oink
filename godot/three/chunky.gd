@@ -34,16 +34,33 @@ static func brush() -> NoiseTexture2D:
 
 # A box of `size` with edges rounded by `r`. `lean` shears the top sideways,
 # `taper` shrinks the top, `wobble` jitters vertices for a hand-built feel.
+# Detail: 1 = a two-step round bevel (300 triangles), 0 = one chamfer step
+# (108), -1 = a plain box (12). The default picks by size so small trim stays
+# cheap. `cull` lists outward directions whose faces nobody sees (the bottom,
+# the back of a building); those triangles are left out.
+static var _cache := {}
+
 static func rounded(size: Vector3, r: float, top: Color, side: Color, lean := Vector2.ZERO,
-		taper := 0.0, wobble := 0.0, seed := 1) -> ArrayMesh:
-	r = minf(r, minf(size.x, minf(size.y, size.z))*0.49)
+		taper := 0.0, wobble := 0.0, seed := 1, detail := 9, cull: Array = []) -> ArrayMesh:
+	var small := minf(size.x, minf(size.y, size.z))
+	var big := maxf(size.x, maxf(size.y, size.z))
+	if detail == 9:
+		detail = -1 if big < 0.45 else (0 if small < 0.25 or r < 0.08 else 1)
+	var key := ""
+	if lean == Vector2.ZERO and taper == 0.0 and wobble == 0.0:
+		key = "%s|%s|%s|%s|%d|%s" % [size, r, top, side, detail, cull]
+		if _cache.has(key): return _cache[key]
+	r = minf(r, small*0.49)
 	var box := BoxMesh.new()
 	box.size = size
-	box.subdivide_width = 7
-	box.subdivide_height = 7
-	box.subdivide_depth = 7
+	var subdivisions := 4 if detail == 1 else (2 if detail == 0 else 0)
+	box.subdivide_width = subdivisions
+	box.subdivide_height = subdivisions
+	box.subdivide_depth = subdivisions
+	if detail < 0: r = 0.0
 	var arrays := box.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var flat_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
 	var colors := PackedColorArray()
@@ -52,11 +69,13 @@ static func rounded(size: Vector3, r: float, top: Color, side: Color, lean := Ve
 	var inner := h - Vector3.ONE*r
 	var rng := RandomNumberGenerator.new()
 	for i in range(verts.size()):
-		var p := Vector3(remap_edge(verts[i].x, h.x, inner.x, r), remap_edge(verts[i].y, h.y, inner.y, r), remap_edge(verts[i].z, h.z, inner.z, r))
+		var p := verts[i]
+		if detail >= 0:
+			p = Vector3(remap_edge(p.x, h.x, inner.x, r, detail), remap_edge(p.y, h.y, inner.y, r, detail), remap_edge(p.z, h.z, inner.z, r, detail))
 		# Points past the flat middle are pushed onto a quarter circle.
 		var q := Vector3(clampf(p.x,-inner.x,inner.x), clampf(p.y,-inner.y,inner.y), clampf(p.z,-inner.z,inner.z))
 		var d := p - q
-		var n := d.normalized() if d.length() > 0.0001 else Vector3.UP
+		var n := d.normalized() if d.length() > 0.0001 else flat_normals[i]
 		var out := q + n*r
 		var t := (out.y + h.y)/size.y
 		out.x *= 1.0 - taper*t
@@ -75,29 +94,42 @@ static func rounded(size: Vector3, r: float, top: Color, side: Color, lean := Ve
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TANGENT] = null
+	if cull.size() > 0:
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var n := (normals[idx[t]] + normals[idx[t+1]] + normals[idx[t+2]]).normalized()
+			var hidden := false
+			for d: Vector3 in cull:
+				if n.dot(d) > 0.6: hidden = true
+			if not hidden:
+				kept.append(idx[t]); kept.append(idx[t+1]); kept.append(idx[t+2])
+		arrays[Mesh.ARRAY_INDEX] = kept
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if key != "": _cache[key] = mesh
 	return mesh
 
-# The box grid has nine rows per side. Bunch the outer rows near the edge so
-# the bevel gets three steps and the flat middle keeps few vertices.
-static func remap_edge(v: float, h: float, inner: float, r: float) -> float:
+# Detail 1 has six rows per side (subdivide 4), detail 0 four (subdivide 2):
+# the outer rows move to the edge and bevel, the middle ones mark where the
+# flat face ends.
+static func remap_edge(v: float, h: float, inner: float, r: float, detail: int) -> float:
 	var s := absf(v)/h
-	var out := 0.0
+	var out := inner
 	if s > 0.99: out = h
-	elif s > 0.74: out = inner + 0.5*r
-	elif s > 0.49: out = inner
-	elif s > 0.24: out = inner*0.5
+	elif detail == 1 and s > 0.5: out = inner + 0.5*r
 	return out*signf(v)
 
 # A rounded cylinder-ish blob (barrels, planters, tanks), painted the same way.
 static func barrel(radius: float, height: float, top: Color, side: Color, sides := 14) -> ArrayMesh:
+	var key := "b%s|%s|%s|%s|%d" % [radius, height, top, side, sides]
+	if _cache.has(key): return _cache[key]
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius
 	cyl.bottom_radius = radius*1.04
 	cyl.height = height
 	cyl.radial_segments = sides
-	cyl.rings = 3
+	cyl.rings = 2
 	var arrays := cyl.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -117,6 +149,7 @@ static func barrel(radius: float, height: float, top: Color, side: Color, sides 
 	arrays[Mesh.ARRAY_TANGENT] = null
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_cache[key] = mesh
 	return mesh
 
 static func place(parent: Node3D, mesh: Mesh, at: Vector3, mat: Material, yaw := 0.0) -> MeshInstance3D:

@@ -25,6 +25,8 @@ const SKYBLUE := Color("7cc6ff")
 var world := Node3D.new()
 var paint := Chunky.painted()
 var gloss := Chunky.painted(0.35)
+# Far buildings, windows and roof clutter: same look, no shadows.
+var paint_far := Chunky.painted()
 var crates: Array = []
 var bridge_pivot := Node3D.new()
 var bridge_body := StaticBody3D.new()
@@ -99,6 +101,8 @@ func build_course():
 		var chunk := MeshInstance3D.new()
 		chunk.mesh = st.commit()
 		chunk.material_override = batches[key][1]
+		if chunk.material_override == paint_far:
+			chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world.add_child(chunk)
 
 # Thousands of static rounded pieces become a few big meshes, one per material
@@ -112,7 +116,7 @@ func collect(n: Node, batches: Dictionary):
 		collect(c, batches)
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
-		if (mi.material_override == paint or mi.material_override == gloss) and mi.mesh is ArrayMesh:
+		if (mi.material_override == paint or mi.material_override == gloss or mi.material_override == paint_far) and mi.mesh is ArrayMesh:
 			var key := "%d:%d" % [mi.material_override.get_instance_id(), floori(mi.global_position.z/24.0)]
 			if not batches.has(key):
 				var st := SurfaceTool.new()
@@ -171,7 +175,7 @@ func lamp_posts():
 			if z <= 3.9 and z > -4.0: x = side*1.75
 			Chunky.place(world, Chunky.barrel(0.09,2.6,PLUM,PLUM,10), Vector3(x,y+1.3,z), paint)
 			Chunky.place(world, Chunky.rounded(Vector3(0.3,0.16,0.3),0.07,PLUM,PLUM), Vector3(x,y+2.62,z), paint)
-			var globe := City.Art.oval(world, Vector3(x,y+2.86,z), Vector3.ONE*0.17, Color("ffe6a8"), 0.0, 1.6)
+			var globe := orb(world, Vector3(x,y+2.86,z), 0.17, Color("ffe6a8"), 1.6)
 			globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		z -= 7.0
 		side = -side
@@ -312,9 +316,26 @@ func build_crossing():
 	tram.position = Vector3(-30,1.2,CROSSING_Z)
 	city.signboard(world, Vector3(-2.2,3.3,CROSSING_Z+1.6), "TRAM XING", 30, City.RED)
 
+# A low-poly glowing ball (lamps, bells, bulbs): one shared 80-triangle sphere.
+var orb_mesh: SphereMesh
+func orb(parent: Node3D, at: Vector3, r: float, color: Color, glow: float) -> MeshInstance3D:
+	if orb_mesh == null:
+		orb_mesh = SphereMesh.new()
+		orb_mesh.radius = 1.0
+		orb_mesh.height = 2.0
+		orb_mesh.radial_segments = 10
+		orb_mesh.rings = 5
+	var m := MeshInstance3D.new()
+	m.mesh = orb_mesh
+	m.material_override = soft(color, glow)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+	m.position = at
+	m.scale = Vector3.ONE*r
+	return m
+
 func Art_oval(parent: Node3D, at: Vector3, r: float, color: Color) -> StandardMaterial3D:
-	var m := City.Art.oval(parent, at, Vector3.ONE*r, color, 0.0, 1.0)
-	return m.material_override
+	return orb(parent, at, r, color, 1.0).material_override
 
 func tram_x() -> float:
 	# 6.4 s cycle: bells ring for 1.6 s, the tram crosses in about 1.6 s, then a gap.
@@ -380,7 +401,7 @@ func build_bonus_roof():
 	city.signboard(world, Vector3(-5.6,9.55,-70.15), "WHEN PIGS FLY", 64, Color("ff4d8a"))
 	city.signboard(world, Vector3(-5.6,8.6,-70.15), "(today, apparently)", 34, Color("6a3f6e"))
 	for i in range(9):
-		var bulb := City.Art.oval(world, Vector3(-8.5+i*0.72,10.5,-70.15), Vector3.ONE*0.08, Color("ffd166"), 0.0, 2.5)
+		var bulb := orb(world, Vector3(-8.5+i*0.72,10.5,-70.15), 0.08, Color("ffd166"), 2.5)
 		bulbs.append(bulb.material_override)
 	for at: Vector3 in [Vector3(-2.6,4.4,-57.0), Vector3(-3.8,5.8,-60.5), Vector3(-4.8,7.0,-63.4)]:
 		city.pickup(at - Vector3.UP*0.76)
@@ -400,7 +421,7 @@ func build_finish():
 	for s: int in [-1,1]:
 		var pillar := Chunky.rounded(Vector3(0.7,3.6,0.7), 0.2, Color("ffd166"), Color("e0a83a"))
 		Chunky.place(world, pillar, GATE+Vector3(s*1.8,1.8,0), paint)
-		var lamp := City.Art.oval(world, GATE+Vector3(s*1.8,3.85,0), Vector3.ONE*0.22, City.RED, 0.0, 1.5)
+		var lamp := orb(world, GATE+Vector3(s*1.8,3.85,0), 0.22, City.RED, 1.5)
 		lamp_gate.append(lamp.material_override)
 	Chunky.place(world, Chunky.rounded(Vector3(4.6,0.7,0.8),0.3,Color("ff6f91"),Color("e0506f")), GATE+Vector3(0,3.6,0), paint)
 	var tower := Chunky.rounded(Vector3(4.2,14.0,3.6), 0.5, Color("ffc9a8"), Color("f2a98a"), Vector2(0.6,0.0), 0.12, 0.05, 12)
@@ -422,14 +443,14 @@ func build_finish():
 # ---------------------------------------------------------------- city
 
 func window(parent: Node3D, at: Vector3, size: Vector2, lit := false):
-	var frame := Chunky.rounded(Vector3(size.x+0.18, size.y+0.18, 0.14), 0.06, Color("fff3e0"), Color("fff3e0"))
-	Chunky.place(parent, frame, at, paint)
+	var frame := Chunky.rounded(Vector3(size.x+0.18, size.y+0.18, 0.14), 0.06, Color("fff3e0"), Color("fff3e0"), Vector2.ZERO, 0.0, 0.0, 1, -1, [Vector3.BACK*-1])
+	Chunky.place(parent, frame, at, paint_far)
 	var glass_color := Color("ffd88a") if lit else Color("8fc9ff")
-	var glass := Chunky.rounded(Vector3(size.x, size.y, 0.16), 0.05, glass_color, glass_color)
+	var glass := Chunky.rounded(Vector3(size.x, size.y, 0.16), 0.05, glass_color, glass_color, Vector2.ZERO, 0.0, 0.0, 1, -1, [Vector3.FORWARD])
 	var g := Chunky.place(parent, glass, at+Vector3(0,0,0.02), gloss)
 	if lit:
 		g.material_override = soft(glass_color, 0.8)
-	Chunky.place(parent, Chunky.rounded(Vector3(size.x+0.3,0.12,0.3),0.04,Color("fff3e0"),Color("e8d6bc")), at+Vector3(0,-size.y*0.5-0.1,0.08), paint)
+	Chunky.place(parent, Chunky.rounded(Vector3(size.x+0.3,0.12,0.3),0.04,Color("fff3e0"),Color("e8d6bc"), Vector2.ZERO, 0.0, 0.0, 1, -1, [Vector3.FORWARD]), at+Vector3(0,-size.y*0.5-0.1,0.08), paint_far)
 
 func build_city():
 	var rng := RandomNumberGenerator.new()
@@ -452,7 +473,7 @@ func build_city():
 			# Mid row, taller and leaning.
 			var mh := rng.randf_range(12.0, 22.0)
 			house(Vector3(side*rng.randf_range(15.5,19.0)+0.6, path_height(z) - 8.0 + mh*0.5, z - depth*0.5), Vector3(rng.randf_range(4.5,6.5), mh, depth*0.9),
-				walls[rng.randi()%walls.size()].darkened(0.08), roofs[rng.randi()%roofs.size()], rng, side)
+				walls[rng.randi()%walls.size()].darkened(0.08), roofs[rng.randi()%roofs.size()], rng, side, true)
 		z -= depth + rng.randf_range(0.3, 1.2)
 	# The street far below.
 	var street := Chunky.rounded(Vector3(9.0,0.4,140.0), 0.1, Color("4a4a6a"), Color("3a3a55"))
@@ -477,28 +498,31 @@ func path_height(z: float) -> float:
 	if z > -93.0: return lerpf(3.2, 0.0, (-86.6-z)/6.4)
 	return 0.0
 
-func house(center: Vector3, size: Vector3, wall: Color, roof: Color, rng: RandomNumberGenerator, side: int):
+func house(center: Vector3, size: Vector3, wall: Color, roof: Color, rng: RandomNumberGenerator, side: int, far := false):
 	var lean := Vector2(rng.randf_range(-0.35,0.35), rng.randf_range(-0.2,0.2))
-	var mesh := Chunky.rounded(size, 0.35, wall.lightened(0.1), wall, lean, rng.randf_range(0.0,0.08), 0.04, rng.randi())
-	var node := Chunky.place(world, mesh, center, paint)
+	# Nobody sees a building's underside or the side facing away from the path.
+	var hidden := [Vector3.DOWN, Vector3(side,0,0)]
+	var mesh := Chunky.rounded(size, 0.35, wall.lightened(0.1), wall, lean, rng.randf_range(0.0,0.08), 0.0 if far else 0.04, rng.randi(), 0, hidden)
+	var node := Chunky.place(world, mesh, center, paint_far if far else paint)
+	var mat: StandardMaterial3D = paint_far if far else paint
 	# Clutter on roofs that sit below the path: vents, AC units, tanks, planters.
 	var roof_y := size.y*0.5 + 0.55
 	if center.y + size.y*0.5 < path_height(center.z + size.z*0.5) - 0.5:
 		for k in range(rng.randi_range(2,4)):
 			var at := Vector3(lean.x + rng.randf_range(-size.x*0.3,size.x*0.3), roof_y, lean.y + rng.randf_range(-size.z*0.3,size.z*0.3))
 			match rng.randi()%4:
-				0: Chunky.place(node, Chunky.rounded(Vector3(0.9,0.6,0.7),0.12,Color("dfe4f0"),Color("b8bfd2")), at+Vector3.UP*0.3, paint)
-				1: Chunky.place(node, Chunky.barrel(0.22,0.7,Color("9aa3bd"),Color("7f88a3"),10), at+Vector3.UP*0.35, paint)
-				2: Chunky.place(node, Chunky.barrel(0.55,1.2,Color("c98a4b"),Color("a86a35"),12), at+Vector3.UP*0.6, paint)
+				0: Chunky.place(node, Chunky.rounded(Vector3(0.9,0.6,0.7),0.12,Color("dfe4f0"),Color("b8bfd2")), at+Vector3.UP*0.3, paint_far)
+				1: Chunky.place(node, Chunky.barrel(0.22,0.7,Color("9aa3bd"),Color("7f88a3"),10), at+Vector3.UP*0.35, paint_far)
+				2: Chunky.place(node, Chunky.barrel(0.55,1.2,Color("c98a4b"),Color("a86a35"),12), at+Vector3.UP*0.6, paint_far)
 				_:
-					Chunky.place(node, Chunky.rounded(Vector3(1.1,0.35,0.6),0.1,Color("b5503a"),Color("a04634")), at+Vector3.UP*0.18, paint)
-					Chunky.place(node, Chunky.rounded(Vector3(0.95,0.4,0.45),0.18,Color("5cc97a"),Color("3fae6a")), at+Vector3.UP*0.5, paint)
+					Chunky.place(node, Chunky.rounded(Vector3(1.1,0.35,0.6),0.1,Color("b5503a"),Color("a04634")), at+Vector3.UP*0.18, paint_far)
+					Chunky.place(node, Chunky.rounded(Vector3(0.95,0.4,0.45),0.18,Color("5cc97a"),Color("3fae6a")), at+Vector3.UP*0.5, paint_far)
 	# A thick overhanging roof cap and a chimney.
-	var cap := Chunky.rounded(Vector3(size.x+0.6, 0.7, size.z+0.6), 0.3, roof, roof.darkened(0.15), Vector2.ZERO, 0.08, 0.02, rng.randi())
-	Chunky.place(node, cap, Vector3(lean.x, size.y*0.5+0.2, lean.y), paint)
+	var cap := Chunky.rounded(Vector3(size.x+0.6, 0.7, size.z+0.6), 0.3, roof, roof.darkened(0.15), Vector2.ZERO, 0.08, 0.0, rng.randi(), 0 if far else 1, [Vector3.DOWN])
+	Chunky.place(node, cap, Vector3(lean.x, size.y*0.5+0.2, lean.y), mat)
 	if rng.randf() < 0.6:
 		var ch := Chunky.rounded(Vector3(0.6,1.4,0.6),0.12,Color("c96a4a"),Color("a85a3e"),Vector2(rng.randf_range(-0.1,0.1),0))
-		Chunky.place(node, ch, Vector3(lean.x+rng.randf_range(-1,1), size.y*0.5+1.0, lean.y+rng.randf_range(-1,1)), paint)
+		Chunky.place(node, ch, Vector3(lean.x+rng.randf_range(-1,1), size.y*0.5+1.0, lean.y+rng.randf_range(-1,1)), mat)
 	# Windows on the face toward the path.
 	var face_x := -side*(size.x*0.5+0.02)
 	var rows := int(size.y/2.2)
@@ -545,7 +569,7 @@ func build_life():
 		var leaf := Chunky.place(pot, bush, Vector3(0,0.72,0), paint)
 		for k in range(4):
 			var a := TAU*k/4.0 + i
-			City.Art.oval(leaf, Vector3(cos(a)*0.24,0.2,sin(a)*0.24), Vector3.ONE*0.07, petals[(i+k)%4], 0.0, 0.2)
+			Chunky.place(leaf, Chunky.rounded(Vector3.ONE*0.13, 0.0, petals[(i+k)%4], petals[(i+k)%4]), Vector3(cos(a)*0.24,0.2,sin(a)*0.24), paint).rotation.y = a
 		flowers.append(leaf)
 	# Birds perched on the path rails take off when a pig gets close.
 	for at: Vector3 in [Vector3(2.0,0.25,0.4), Vector3(-1.0,1.45,-30.0), Vector3(2.4,3.45,-74.0), Vector3(-0.8,0.25,-58.0)]:
@@ -568,6 +592,11 @@ func build_life():
 			player.play("Idle")
 			player.seek(i*0.37, true)
 		fan.set_meta("phase", i*1.3)
+		# The crew only matters near the finish; skip drawing them (and their
+		# shadows) until the pig is close.
+		for m in fan.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).visibility_range_end = 32.0
+			(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.append(fan)
 	# Steam from chimneys and street vents.
 	steam([Vector3(-7.5,4.0,-12.0), Vector3(8.0,5.0,-40.0), Vector3(-7.0,6.0,-88.0), Vector3(0.6,-7.8,-30.0), Vector3(0.6,-7.8,-75.0)])
@@ -784,8 +813,14 @@ func frame(dt: float, snap: bool):
 func _process(delta):
 	super._process(delta)
 	if not is_inside_tree(): return
-	var t := tram_clock
+	# Blend between physics steps so the tram and the sign move smoothly on
+	# fast screens; the hit checks still use the physics-step values.
+	var step_len := 1.0/float(Engine.physics_ticks_per_second)
+	var t := tram_clock + Engine.get_physics_interpolation_fraction()*step_len
+	var held := tram_clock
+	tram_clock = t
 	tram.position.x = tram_x()
+	tram_clock = held
 	var ring := bells_on() and fmod(t, 0.5) < 0.25
 	for i in range(bells.size()):
 		var lit := bells_on() and ((i == 0) == ring)
