@@ -131,7 +131,7 @@ func rebuilt_rush():
 	verify(count("bonus")==0 and count("wings")==1 and count("wings_out")==1,"wings have their own sounds, once each")
 	carry(p.BOUNCE+Vector3.UP*1.2)
 	await linger(0.6)
-	heard("Rebuilt rush, awning",["spring"])
+	heard("Rebuilt rush, awning",["spring","land_wood"])
 	pace("Rebuilt rush")
 
 func carry(at: Vector3):
