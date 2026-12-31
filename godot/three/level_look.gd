@@ -58,6 +58,9 @@ var birds: Array[Node3D] = []
 var rockets: Array[CPUParticles3D] = []
 var bobbers: Array[Node3D] = []
 var rocket_clock := 0.0
+var drifters: Array[Node3D] = []
+var chase: Array[StandardMaterial3D] = []
+var flicker: Array = []
 var rocket_next := 0
 var hazard_lights: Array = []
 var dressed := {}
@@ -385,7 +388,7 @@ func clouds(color: Color, count: int, height: float, depth: float):
 			spots.append(spot(center+Vector3((k-2)*w*0.45, rng.randf_range(-0.6,1.4), rng.randf_range(-1,1)), Vector3(w*1.5, w*0.55, w*0.8)))
 	var mat := soft(color)
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	scatter(ball_mesh(12), mat, spots)
+	drifters.append(scatter(ball_mesh(12), mat, spots))
 
 func far_skyline(body: Color, windows: Color, depth: float, lit: float):
 	var rng := RandomNumberGenerator.new()
@@ -594,9 +597,11 @@ func string_lights(z_list: Array, height: float, colors: Array):
 			prev = at
 	scatter(box_mesh(), soft(Color("141022")), wire)
 	for c in colors:
-		scatter(ball_mesh(6), soft(c, 3.2), bulbs[c])
+		var bulb_mat := soft(c, 3.2)
+		chase.append(bulb_mat)
+		scatter(ball_mesh(6), bulb_mat, bulbs[c])
 
-func neon(text: String, at: Vector3, side: int, color: Color, size := 64):
+func neon(text: String, at: Vector3, side: int, color: Color, size := 64, flickers := false):
 	var sign := Label3D.new()
 	add_child(sign)
 	sign.text = text
@@ -615,11 +620,12 @@ func neon(text: String, at: Vector3, side: int, color: Color, size := 64):
 	for y in [-0.42,0.42]:
 		var bar := Art.box(self, at+Vector3(side*0.03,y*size/64.0,0), Vector3(0.05,0.05,w+0.4), color)
 		bar.material_override = soft(color, 2.6)
+		if flickers: flicker.append([sign, bar.material_override, sign.modulate])
 
 func alley_props():
 	string_lights([8.0, -1.0, -9.5], 4.7, [Color("ffd27a"), Color("ff7aa2"), Color("7af3e0")])
 	neon("OINK DELI", Vector3(-8.5,3.1,6.5), -1, Color("ff5fa2"))
-	neon("24 HR BUNS", Vector3(8.5,3.0,-3.5), 1, Color("54efcc"))
+	neon("24 HR BUNS", Vector3(8.5,3.0,-3.5), 1, Color("54efcc"), 64, true)
 	neon("SNOUT & CO", Vector3(-8.5,3.2,-12.5), -1, Color("ffbf47"), 56)
 	# Air conditioners, pipes and bins on the alley walls.
 	var units := []
@@ -818,7 +824,7 @@ func cone_mesh(radius: float, height: float) -> CylinderMesh:
 func festival_props():
 	string_lights([6.2, 1.0, -4.0, -9.4], 4.8, [Color("ff7ad9"), Color("ffd166"), Color("54efcc"), Color("c48cff")])
 	neon("OINKFEST", Vector3(-8.5,3.4,1.5), -1, Color("ff7ad9"), 72)
-	neon("PARADE", Vector3(8.5,3.2,-8.0), 1, Color("54efcc"), 64)
+	neon("PARADE", Vector3(8.5,3.2,-8.0), 1, Color("54efcc"), 64, true)
 	# A light truss over the festival gate.
 	var gate: Vector3 = level.get("city").get("exit_point")
 	var truss := soft(Color("2a2450"))
@@ -1101,6 +1107,17 @@ func _process(dt: float):
 		var ph: float = rig.get_meta("phase")
 		var side: float = rig.get_meta("side")
 		rig.rotation = Vector3(-0.75 + 0.18*sin(clock*0.9+ph), -side*PI/2 + 0.5*sin(clock*0.6+ph), 0)
+	for d in drifters:
+		d.position.x = sin(clock*0.015)*25.0
+	for i in range(chase.size()):
+		chase[i].emission_energy_multiplier = 2.2 + 1.4*(0.5+0.5*sin(clock*3.0 - i*1.6))
+	for f in flicker:
+		var lit := not (fmod(clock, 5.3) > 4.6 and fmod(clock*17.0, 1.0) > 0.45)
+		var sign: Label3D = f[0]
+		var frame: StandardMaterial3D = f[1]
+		var full: Color = f[2]
+		sign.modulate = full if lit else full*Color(0.25,0.25,0.25,1)
+		frame.emission_energy_multiplier = 2.6 if lit else 0.3
 	if rockets.size() > 0:
 		rocket_clock -= dt
 		if rocket_clock <= 0:
