@@ -24,7 +24,7 @@ func run():
 			press.keycode = KEY_ENTER
 			press.pressed = true
 			Input.parse_input_event(press)
-		for i in range(40): await physics_frame
+		for i in range(150): await physics_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s-%s-play.png" % [out,key,tag])
 		var eye := Camera3D.new()

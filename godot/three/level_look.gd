@@ -55,6 +55,10 @@ var gate_lamp: MeshInstance3D
 var sweeps: Array[Node3D] = []
 var blinkers: Array[StandardMaterial3D] = []
 var birds: Array[Node3D] = []
+var rockets: Array[CPUParticles3D] = []
+var bobbers: Array[Node3D] = []
+var rocket_clock := 0.0
+var rocket_next := 0
 var hazard_lights: Array = []
 var dressed := {}
 var city_count := 0
@@ -861,6 +865,61 @@ func festival_props():
 		rig.set_meta("side", -1.0 if spots[i].x < 0 else 1.0)
 		sweeps.append(rig)
 	confetti()
+	fireworks()
+	balloons()
+
+func fireworks():
+	var colors := [Color("ff7ad9"), Color("ffd166"), Color("54efcc"), Color("c48cff"), Color("ff9f5a")]
+	for i in range(5):
+		var burst := CPUParticles3D.new()
+		add_child(burst)
+		burst.emitting = false
+		burst.one_shot = true
+		burst.explosiveness = 0.95
+		burst.amount = 70
+		burst.lifetime = 1.8
+		burst.direction = Vector3.UP
+		burst.spread = 180
+		burst.initial_velocity_min = 5.0
+		burst.initial_velocity_max = 6.5
+		burst.gravity = Vector3(0,-2.2,0)
+		burst.damping_min = 1.5
+		burst.damping_max = 2.5
+		var c: Color = colors[i]
+		var fade := Gradient.new()
+		fade.set_color(0, Color(c.r*4.0,c.g*4.0,c.b*4.0,1))
+		fade.set_color(1, Color(c.r,c.g,c.b,0))
+		burst.color_ramp = fade
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.55,0.55)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		mat.vertex_color_use_as_albedo = true
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.albedo_texture = puff_texture()
+		mat.disable_fog = true
+		quad.material = mat
+		burst.mesh = quad
+		rockets.append(burst)
+
+func balloons():
+	var colors := [Color("ff7ad9"), Color("ffd166"), Color("54efcc"), Color("c48cff")]
+	var string_mat := soft(Color("e8dcff"))
+	for i in range(10):
+		var side := -1.0 if i%2==0 else 1.0
+		var root := Node3D.new()
+		add_child(root)
+		root.position = Vector3(side*(5.6+0.3*(i%3)), 1.6+0.25*(i%4), 14.0-i*3.1)
+		var b := Art.oval(root, Vector3.ZERO, Vector3(0.26,0.32,0.26), colors[i%4])
+		b.material_override.roughness = 0.25
+		b.material_override.metallic = 0.1
+		var cord := Art.box(root, Vector3(0,-1.0,0), Vector3(0.015,1.6,0.015), Color.WHITE)
+		cord.material_override = string_mat
+		root.set_meta("phase", i*0.9)
+		root.set_meta("base", root.position.y)
+		bobbers.append(root)
 
 func confetti():
 	var bits := CPUParticles3D.new()
@@ -1042,6 +1101,18 @@ func _process(dt: float):
 		var ph: float = rig.get_meta("phase")
 		var side: float = rig.get_meta("side")
 		rig.rotation = Vector3(-0.75 + 0.18*sin(clock*0.9+ph), -side*PI/2 + 0.5*sin(clock*0.6+ph), 0)
+	if rockets.size() > 0:
+		rocket_clock -= dt
+		if rocket_clock <= 0:
+			rocket_clock = 1.3 + 0.9*absf(sin(clock*1.7))
+			var r := rockets[rocket_next % rockets.size()]
+			rocket_next += 1
+			r.position = Vector3(sin(clock*2.3)*18.0, 21.0 + 4.0*absf(cos(clock*1.1)), -30.0 - 6.0*absf(sin(clock*0.7)))
+			r.restart()
+	for b in bobbers:
+		var ph: float = b.get_meta("phase")
+		b.position.y = float(b.get_meta("base")) + 0.18*sin(clock*1.3+ph)
+		b.rotation.z = 0.12*sin(clock*0.9+ph)
 	for i in range(birds.size()):
 		var bird := birds[i]
 		if bird.has_meta("drift"):
