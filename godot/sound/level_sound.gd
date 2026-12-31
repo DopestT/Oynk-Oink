@@ -170,7 +170,8 @@ func hear_feet(speed: float, grounded: bool):
 
 func surface() -> String:
 	if plant: return "metal" if level.elevator_riding or level.riding or level.hero.position.y > 0.3 else "deck"
-	if "fly_left" in level: return "wood" if absf(level.hero.position.z+28.0) < 4.5 else "deck"
+	# The rebuilt Morning Rush runs over planks from start to finish.
+	if "fly_left" in level: return "wood"
 	if number == 3 and level.riding: return "metal"
 	if level.step >= 2 and number in [2,4] and level.hero.position.z < -1.25 and level.hero.position.z > -8.0:
 		return "wood" if number == 4 else "metal"
