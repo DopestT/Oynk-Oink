@@ -47,7 +47,7 @@ func run():
 	expect(p.step==2 and p.damage_count==2 and p.ball_locked and absf(p.hero.position.z-0.68)<0.12,"steam hit keeps bridge open")
 	await retry()
 	expect(p.number==2,"R stays in Service Alley")
-	change_scene_to_file(Tour.SCENES[2])
+	change_scene_to_file(Tour.CLASSIC_RUSH)
 	for i in range(6): await process_frame
 	p = current_scene
 	await tap(KEY_ENTER)

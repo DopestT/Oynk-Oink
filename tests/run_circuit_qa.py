@@ -32,7 +32,7 @@ def main():
             failed.append(tag)
 
     check("power-plant", [sys.executable, "tests/run_power_plant_qa.py"], "Passed 25 of 25 runs")
-    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 10 of 10 runs")
+    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 11 of 11 runs")
     check("input", [sys.executable, "tests/run_input_qa.py", str(GAME), str(logs/"controller")], "FAILURES=0")
     for rate in (30, 60, 120):
         for script, expected in [
@@ -51,7 +51,7 @@ def main():
                            "res://three/rush_run_route.gd", "--quit-after", "9000"], "RUN_FAILURES=0")
     if failed:
         raise SystemExit("Failed " + ", ".join(failed))
-    print("Verified 51 runs (25 plant, 10 trilogy, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 1 rebuilt Rush)")
+    print("Verified 52 runs (25 plant, 11 tour, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 1 rebuilt Rush)")
 
 
 if __name__ == "__main__":

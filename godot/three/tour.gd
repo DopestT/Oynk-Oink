@@ -1,6 +1,8 @@
 extends RefCounted
 # This run lives on the SceneTree. Never open or mutate the Coffee save ledger.
-const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush.tscn","res://three/festival.tscn"]
+const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush_run.tscn","res://three/festival.tscn"]
+# The first Morning Rush, kept in the project and in its own tests.
+const CLASSIC_RUSH := "res://three/rush.tscn"
 const TITLES := ["Power Plant","Service Alley","Morning Rush","Festival Square"]
 const KEY := &"oinK_three_results"
 

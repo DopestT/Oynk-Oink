@@ -18,7 +18,8 @@ func aim_at_bank(offset: float):
 		expect(p.ball_locked and p.practice_ball.freeze,"solved bank stays locked")
 
 func next_stage(n: int):
-	change_scene_to_file(Tour.SCENES[n-1])
+	# These checks time the first Morning Rush's tram, so they load that scene.
+	change_scene_to_file(Tour.CLASSIC_RUSH if n==3 else Tour.SCENES[n-1])
 	for i in range(8): await process_frame
 	p = current_scene
 

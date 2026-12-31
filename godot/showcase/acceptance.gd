@@ -70,7 +70,7 @@ func run():
 	if failures==0: await go_next(2)
 	if failures==0: await alley()
 	if failures==0: await go_next(3)
-	if failures==0: await rush()
+	if failures==0: await rush_run()
 	if failures==0: await go_next(4)
 	if failures==0: await festival()
 	if failures: quit(1); return

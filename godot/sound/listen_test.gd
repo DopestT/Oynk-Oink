@@ -52,7 +52,9 @@ func run():
 	if failures==0: await alley()
 	heard("Service Alley",["go","smash","shutters","checkpoint","step_deck","step_metal","jump","land_deck","kick","ball_hit","lever","ball_bounce","plate","bridge","steam_warn","steam","relay","loop_bot","bot_beep","pickup","clear","air_alley"])
 	pace("Service Alley")
-	if failures==0: await go_next(3)
+	# The tour now runs the rebuilt Morning Rush; rebuilt_rush() below covers its sounds.
+	# The first one is still in the project, so its sounds are checked here.
+	if failures==0: await classic_rush()
 	if failures==0: await rush()
 	heard("Morning Rush",["go","magpull","magnet","loop_roll","plate","tram_bell","loop_tram","tram_clack","loop_beam","ready","jump","land_metal","relay","tram_dock","checkpoint","tick","tock","pickup","clear","air_rush"])
 	pace("Morning Rush")
@@ -98,6 +100,14 @@ func trouble():
 	await process_frame
 	await process_frame
 	verify(count("jump")==1 and count("land_deck")==1,"one jump, one landing, on time")
+
+func classic_rush():
+	await tap(KEY_ENTER)
+	for i in range(5): await process_frame
+	p = current_scene
+	change_scene_to_file(Tour.CLASSIC_RUSH)
+	for i in range(8): await process_frame
+	p = current_scene
 
 func rebuilt_rush():
 	# The forward-running Morning Rush, where it exists. Its own route test plays it through,
