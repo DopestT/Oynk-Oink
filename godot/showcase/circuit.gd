@@ -25,7 +25,9 @@ var fade: Panel
 var dissolve: Tween
 var saved_label: Label
 var hud_prompt: Label
-const Cues = preload("res://power_plant_audio.gd")
+const Sounds = preload("res://sound/bank.gd")
+var effects := 2
+var effects_button: Button
 var last_tune := -1
 var last_gain := 100.0
 
@@ -38,7 +40,8 @@ func boot():
 	if OS.has_feature("editor") and not OS.get_environment("OINK_TEST_PROFILE").is_empty():
 		path = OS.get_environment("OINK_TEST_PROFILE")
 	load_records()
-	if DisplayServer.get_name()!="headless": Cues.prepare()
+	Sounds.set_volume(effects)
+	Sounds.prepare()
 	music = AudioStreamPlayer.new()
 	add_child(music)
 	get_window().min_size = Vector2i(800,500)
@@ -57,12 +60,14 @@ func boot():
 	resume_button.name = "Resume"
 	D.button(card,Rect2(40,338,261,54),"Restart level",retry)
 	D.button(card,Rect2(315,338,261,54),"Level select",home)
-	music_button = D.button(card,Rect2(40,405,261,54),"Music",change_volume)
-	screen_button = D.button(card,Rect2(315,405,261,54),"Full screen",fullscreen)
+	music_button = D.button(card,Rect2(40,405,169,54),"Music",change_volume)
+	effects_button = D.button(card,Rect2(223,405,170,54),"Sounds",change_effects)
+	screen_button = D.button(card,Rect2(407,405,169,54),"Full screen",fullscreen)
 	D.button(card,Rect2(40,472,536,51),"Quit game",close_game,Color("37243f"))
 	saved_label = D.label(card,Vector2(42,553),"",16,D.LILAC,0.35)
 	fade = D.panel(self,Rect2(0,0,1280,800),D.NIGHT,0)
 	fade.hide()
+	add_child(preload("res://sound/menu_sound.gd").new())
 
 func valid(data: Variant) -> bool:
 	if not data is Dictionary or data.get("format") != 1: return false
@@ -70,6 +75,9 @@ func valid(data: Variant) -> bool:
 		if not (data.get(k) is float or data.get(k) is int): return false
 		if data[k]<0 or data[k]!=floor(data[k]): return false
 	var top := (1<<Tour.SCENES.size())-1
+	# Saves from before the sound effects have no setting for them, and that is fine.
+	var heard = data.get("effects",2)
+	if not (heard is float or heard is int) or heard<0 or heard>2 or heard!=floor(heard): return false
 	if data.volume>2 or data.clean>top or data.fuses>top: return false
 	# Saves from the three-level build stay valid; the new level starts unplayed.
 	if not data.get("best") is Array or data.best.size()<3 or data.best.size()>Tour.SCENES.size(): return false
@@ -94,6 +102,7 @@ func load_records():
 		clean = int(data.clean)
 		fuses = int(data.fuses)
 		volume = int(data.volume)
+		effects = int(data.get("effects",2))
 
 func save_records():
 	# Alternate slots. The previous verified generation survives a torn write.
@@ -101,10 +110,10 @@ func save_records():
 	var file := FileAccess.open(path+str(next%2)+".json",FileAccess.WRITE)
 	stored = false
 	if file:
-		file.store_string(JSON.stringify({"format":1,"revision":next,"best":best,"fuses":fuses,"clean":clean,"volume":volume}))
+		file.store_string(JSON.stringify({"format":1,"revision":next,"best":best,"fuses":fuses,"clean":clean,"volume":volume,"effects":effects}))
 		file.close()
 		var saved := read_slot(next%2)
-		stored = saved.get("revision")==next and saved.best.map(func(n): return int(n))==best and saved.get("fuses")==fuses and saved.get("clean")==clean and saved.get("volume")==volume
+		stored = saved.get("revision")==next and saved.best.map(func(n): return int(n))==best and saved.get("fuses")==fuses and saved.get("clean")==clean and saved.get("volume")==volume and saved.get("effects")==effects
 	if stored: generation = next
 
 func next_level() -> int:
@@ -194,8 +203,15 @@ func change_volume():
 	gain()
 	update_buttons()
 
+func change_effects():
+	effects = (effects+1)%3
+	Sounds.set_volume(effects)
+	save_records()
+	update_buttons()
+
 func update_buttons():
 	music_button.text = music_text()
+	effects_button.text = "Sounds    "+["Off","Low","On"][effects]
 	screen_button.text = "Windowed" if get_window().mode in [Window.MODE_FULLSCREEN,Window.MODE_EXCLUSIVE_FULLSCREEN] else "Full screen"
 	saved_label.text = "Records save after each clear. Leaving ends this attempt." if stored else "Could not save. Your records are only in memory."
 
