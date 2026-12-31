@@ -25,6 +25,7 @@ func build_course():
 	labels = ["DRUM LINE","BIG DRUM","STAGE BRIDGE","FESTIVAL GATE"]
 	theme_color = Color("c48cff")
 	city.configure(self,false)
+	add_child(preload("res://three/level_look.gd").new().setup("festival"))
 	city.deck_surface(Vector3(0,0,12.5),6,9)
 	city.deck_surface(Vector3(0,0,2.75),10,8)
 	city.deck_surface(Vector3(-2,0,-13.05),7.6,7.9)

@@ -30,6 +30,7 @@ func build_course():
 	instructions = "01    Truffle pulls the ball into the dock.\n02    Board the gold tram and stand still.\n03    Jump the red beam on the way across.\n04    Cross the last gap and reach the clock."
 	labels = ["COUNTERWEIGHT","BOARDING","LIVE RAIL","CLOCK TOWER"]
 	city.configure(self,true)
+	add_child(preload("res://three/level_look.gd").new().setup("rush"))
 	city.deck_surface(Vector3(0,0,11.77),10,10.54)
 	city.deck_surface(Vector3(0,0,-7.7),10,4.6)
 	city.deck_surface(Vector3(-2.55,0,-14.13),5.2,5.5)

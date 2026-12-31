@@ -3,6 +3,7 @@ const Tour = preload("res://three/tour.gd")
 
 func _ready():
 	super._ready()
+	add_child(preload("res://three/level_look.gd").new().setup("plant"))
 	get_window().title = "OINKOYNK    •    1 / %d    Power Plant" % Tour.SCENES.size()
 	var button: Button = finish_card.find_children("*", "Button", true, false)[0]
 	button.pressed.disconnect(restart_level)

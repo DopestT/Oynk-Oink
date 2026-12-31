@@ -20,6 +20,7 @@ func build_course():
 	instructions = "01    Porkchop smashes the shutters.\n02    Jump the gap and bank the ball.\n03    Cross the steam bridge and jump again.\n04    Dodge the courier and reach the exit."
 	labels = ["SHUTTERS","BANK SHOT","STEAM BRIDGE","DELIVERY GATE"]
 	city.configure(self,false)
+	add_child(preload("res://three/level_look.gd").new().setup("alley"))
 	city.deck_surface(Vector3(0,0,12.5),6,9)
 	city.deck_surface(Vector3(0,0,2.75),10,8)
 	city.deck_surface(Vector3(-2,0,-13.05),7.6,7.9)
