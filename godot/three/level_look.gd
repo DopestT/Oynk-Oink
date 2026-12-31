@@ -515,8 +515,11 @@ func accents(city: Node3D):
 	var gold: Color = GOLDS[0]
 	for token in city.get("pickups"):
 		lamp(token, Vector3.ZERO, gold, 0.9, 2.4)
+		sparkle(token, gold)
 	var fuse: Node3D = city.get("fuse")
-	if fuse: lamp(fuse, Vector3.ZERO, Color("ff8bf0"), 1.1, 2.6)
+	if fuse:
+		lamp(fuse, Vector3.ZERO, Color("ff8bf0"), 1.1, 2.6)
+		sparkle(fuse, Color("ff8bf0"))
 	var lamps: Array = city.get("exit_lamps")
 	if lamps.size() > 0:
 		gate_lamp = lamps[0]
@@ -531,6 +534,40 @@ func accents(city: Node3D):
 		lamp(level.get("beam"), Vector3(0,0.3,0), Color("ff455f"), 1.8, 3.4)
 	elif theme == "festival":
 		lamp(level.get("float_cart"), Vector3(0,0.9,0), Color("ffbf47"), 1.4, 2.8)
+
+# Tiny glowing motes drift up around anything worth collecting.
+func sparkle(owner: Node3D, color: Color):
+	var motes := CPUParticles3D.new()
+	owner.add_child(motes)
+	var s := owner.scale
+	motes.scale = Vector3(1.0/maxf(s.x,0.01), 1.0/maxf(s.y,0.01), 1.0/maxf(s.z,0.01))
+	motes.amount = 10
+	motes.lifetime = 1.4
+	motes.preprocess = 1.4
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
+	motes.emission_sphere_radius = 0.42
+	motes.direction = Vector3.UP
+	motes.spread = 20
+	motes.gravity = Vector3(0,0.5,0)
+	motes.initial_velocity_min = 0.1
+	motes.initial_velocity_max = 0.35
+	motes.scale_amount_min = 0.5
+	motes.scale_amount_max = 1.0
+	var fade := Gradient.new()
+	fade.set_color(0, Color(color.r*3.0,color.g*3.0,color.b*3.0,1))
+	fade.set_color(1, Color(color.r,color.g,color.b,0))
+	motes.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.07,0.07)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.albedo_texture = puff_texture()
+	quad.material = mat
+	motes.mesh = quad
 
 func string_lights(z_list: Array, height: float, colors: Array):
 	var wire := []
@@ -792,8 +829,11 @@ func dress_plant():
 	steam_vents(steam, Color(0.85,0.82,1.0,0.18))
 	for token in level.get("energy_pickups"):
 		lamp(token, Vector3.ZERO, GOLDS[1], 0.8, 2.2)
+		sparkle(token, GOLDS[1])
 	var secret: Node3D = yard.get("secret")
-	if secret: lamp(secret, Vector3.ZERO, Color("ef90ff"), 1.1, 2.6)
+	if secret:
+		lamp(secret, Vector3.ZERO, Color("ef90ff"), 1.1, 2.6)
+		sparkle(secret, Color("ef90ff"))
 	var lamps: Array = yard.get("lamps")
 	if lamps.size() > 0:
 		gate_lamp = lamps[0]
