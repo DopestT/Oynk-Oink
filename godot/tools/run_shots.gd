@@ -4,7 +4,7 @@ extends SceneTree
 #     --script res://tools/run_shots.gd -- /tmp/shots tag
 const SPOTS := [
 	["start", Vector3(0,0,13.0), 0.0, false],
-	["gaps", Vector3(0.2,0,2.6), 0.0, false],
+	["gaps", Vector3(0.0,0,5.0), 0.0, false],
 	["magnet", Vector3(-1.0,1.2,-13.4), 0.0, false],
 	["crossing", Vector3(0.6,1.2,-31.5), 3.1, false],
 	["wings", Vector3(-1.2,0,-49.0), 0.0, false],
@@ -35,6 +35,8 @@ func run():
 		level.hero.position = at
 		level.hero.rotation.y = PI
 		level.tram_clock = s[2]
+		level.fly_left = 0.0
+		level.wings.hide()
 		if s[3]:
 			level.fly_left = 6.0
 			level.wings.show()

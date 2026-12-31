@@ -47,3 +47,21 @@ Sign texts (OINK DELI, 24 HR BUNS, SNOUT & CO, OINKFEST, PARADE) are original.
 
     xvfb-run -a godot --rendering-driver opengl3 --path godot --resolution 1280x800 \
       --script res://tools/level_shots.gd -- /tmp/shots after
+
+## Morning Rush, rebuilt (new scene beside the old one)
+`godot/three/rush_run.tscn`, launched with `03b-Morning-Rush-Rebuilt.command`. The original
+`rush.tscn` and its tests are unchanged.
+- A rooftop run into the screen: gaps, ramps up and down, a plaza, a drawbridge, a tram
+  crossing, an awning that bounces you up to the roofs, a swinging sign, a roof gap and a
+  clock tower plaza. Crates break with Space for energy.
+- Truffle's magnet pulls the gold weight onto its cradle, which lowers the drawbridge.
+- Tiny wings (`three/wings.gd`, reusable): any pig that grabs them can flap with Jump for
+  8 seconds and reach the "WHEN PIGS FLY (today, apparently)" billboard roof with the fuse.
+  The level can be finished without them.
+- A low camera close behind the pig that looks ahead along the path.
+- Rounded, crooked buildings, props and path pieces built in code (`three/chunky.gd`),
+  painted with vertex colour. Static pieces are merged so draw calls stay near the old levels.
+- Moving world: the crossing tram, a side tram, steam, birds that take off as you pass,
+  three crew pigs cheering at the finish, swaying plants, blinking billboard bulbs.
+- Test: `godot --headless --fixed-fps 60 --path godot --script res://three/rush_run_route.gd`
+  (add `-- --bonus` for the wings route). Pictures: `res://tools/run_shots.gd`.

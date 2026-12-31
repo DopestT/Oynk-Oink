@@ -157,7 +157,48 @@ func slab(top: Vector3, w: float, l: float, thick := 0.7, rise := 0.0, color := 
 				Chunky.place(body, leg, Vector3(side*(w*0.5-0.55), -4.2, z), paint)
 	return body
 
+func lamp_posts():
+	# Street lamps along the path edges give the run a rhythm and mark its sides.
+	var z := 12.0
+	var side := 1
+	while z > -100.0:
+		var y := path_height(z)
+		var flat := absf(path_height(z+0.6) - path_height(z-0.6)) < 0.01
+		var skip := absf(z-CROSSING_Z) < 3.0 or absf(z-SIGN_Z) < 2.5 or absf(z-BOUNCE.z) < 3.0 or (z < 4.2 and z > 1.4) or (z < -23.6 and z > -29.4) or (z < -74.8 and z > -77.8)
+		if flat and not skip:
+			var x := 0.6 + side*(path_half(z) + 0.05) if z < 3.9 else side*(path_half(z) + 0.05)
+			if z < -4.0 and z > -12.6: x = 1.6 + side*1.75
+			if z <= 3.9 and z > -4.0: x = side*1.75
+			Chunky.place(world, Chunky.barrel(0.09,2.6,PLUM,PLUM,10), Vector3(x,y+1.3,z), paint)
+			Chunky.place(world, Chunky.rounded(Vector3(0.3,0.16,0.3),0.07,PLUM,PLUM), Vector3(x,y+2.62,z), paint)
+			var globe := City.Art.oval(world, Vector3(x,y+2.86,z), Vector3.ONE*0.17, Color("ffe6a8"), 0.0, 1.6)
+			globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		z -= 7.0
+		side = -side
+
+func bunting():
+	var colors := [Color("ff6f91"),Color("ffd166"),Color("54c6ef"),Color("6fe3a6"),Color("b28dff")]
+	for z: float in [-17.0, -33.0, -54.0, -81.0, -97.0]:
+		var y := path_height(z) + 5.3
+		var half := path_half(z) + 2.5
+		var cx := 0.6 if z < 3.9 else 0.0
+		var prev := Vector3.ZERO
+		for i in range(13):
+			var t := float(i)/12.0
+			var at := Vector3(cx + lerpf(-half, half, t), y - 0.7*(1.0-pow(2.0*t-1.0,2.0)), z)
+			if i > 0:
+				var d := at - prev
+				var cord := Chunky.rounded(Vector3(d.length(),0.03,0.03),0.01,Color("3a3550"),Color("3a3550"))
+				var c := Chunky.place(world, cord, (at+prev)*0.5, paint)
+				c.rotation.z = atan2(d.y, d.x)
+				var flag := Chunky.rounded(Vector3(0.34,0.42,0.03),0.04,colors[i%5],colors[i%5])
+				var f := Chunky.place(world, flag, (at+prev)*0.5 - Vector3.UP*0.24, paint)
+				f.rotation.z = PI*0.25
+			prev = at
+
 func build_path():
+	lamp_posts()
+	bunting()
 	slab(Vector3(0,0,9.4), 5.6, 11.0)
 	slab(Vector3(0,0,-1.2), 3.4, 5.8)
 	slab(Vector3(1.6,0,-6.1), 3.4, 5.0)
@@ -440,6 +481,18 @@ func house(center: Vector3, size: Vector3, wall: Color, roof: Color, rng: Random
 	var lean := Vector2(rng.randf_range(-0.35,0.35), rng.randf_range(-0.2,0.2))
 	var mesh := Chunky.rounded(size, 0.35, wall.lightened(0.1), wall, lean, rng.randf_range(0.0,0.08), 0.04, rng.randi())
 	var node := Chunky.place(world, mesh, center, paint)
+	# Clutter on roofs that sit below the path: vents, AC units, tanks, planters.
+	var roof_y := size.y*0.5 + 0.55
+	if center.y + size.y*0.5 < path_height(center.z + size.z*0.5) - 0.5:
+		for k in range(rng.randi_range(2,4)):
+			var at := Vector3(lean.x + rng.randf_range(-size.x*0.3,size.x*0.3), roof_y, lean.y + rng.randf_range(-size.z*0.3,size.z*0.3))
+			match rng.randi()%4:
+				0: Chunky.place(node, Chunky.rounded(Vector3(0.9,0.6,0.7),0.12,Color("dfe4f0"),Color("b8bfd2")), at+Vector3.UP*0.3, paint)
+				1: Chunky.place(node, Chunky.barrel(0.22,0.7,Color("9aa3bd"),Color("7f88a3"),10), at+Vector3.UP*0.35, paint)
+				2: Chunky.place(node, Chunky.barrel(0.55,1.2,Color("c98a4b"),Color("a86a35"),12), at+Vector3.UP*0.6, paint)
+				_:
+					Chunky.place(node, Chunky.rounded(Vector3(1.1,0.35,0.6),0.1,Color("b5503a"),Color("a04634")), at+Vector3.UP*0.18, paint)
+					Chunky.place(node, Chunky.rounded(Vector3(0.95,0.4,0.45),0.18,Color("5cc97a"),Color("3fae6a")), at+Vector3.UP*0.5, paint)
 	# A thick overhanging roof cap and a chimney.
 	var cap := Chunky.rounded(Vector3(size.x+0.6, 0.7, size.z+0.6), 0.3, roof, roof.darkened(0.15), Vector2.ZERO, 0.08, 0.02, rng.randi())
 	Chunky.place(node, cap, Vector3(lean.x, size.y*0.5+0.2, lean.y), paint)
