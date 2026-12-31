@@ -21,6 +21,22 @@ No level logic, player, camera, HUD or menu file was changed.
   - Festival Square: violet stage decks, string lights, neon signs, a light truss over the gate,
     four sweeping stage lights and confetti.
 
+## Ten polish rounds
+1. Windows glow softer and vary warm, cool or dark from room to room.
+2. Platform edges: a soft shadow inside the rim and a thin glow band on the sides.
+3. Pickups and the hidden fuse give off drifting motes.
+4. Power Plant: warning stripes round the hazard pad, transformer banks, cooling towers, yard lamps.
+5. Service Alley: fire escapes, bins, crates and bags on the street.
+6. Morning Rush: flower boxes, rail pennants, a hot air balloon.
+7. Festival Square: fireworks over the skyline and bobbing balloons.
+8. Drifting clouds, chasing string lights and one flickering neon sign.
+9. A far skyline layer, city glow on the horizon, a moon and sun halos.
+10. Phones and web get half the particles, fewer stars and no stage beams; desktop gets 2x MSAA.
+    Parked cars are batched. Pass `--plain-levels` after `--` to turn the pass off for comparisons.
+
+Draw calls in the first gameplay frame (software renderer, plain then dressed):
+Power Plant 350 to 399, Service Alley 592 to 689, Morning Rush 439 to 523, Festival Square 593 to 747.
+
 ## Assets and licence
 Everything is generated in code from Godot primitives, noise and gradients.
 No third-party models, textures or fonts were added, so there is nothing to license.

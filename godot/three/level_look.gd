@@ -77,8 +77,23 @@ func setup(name: String) -> Node3D:
 func _ready():
 	apply.call_deferred()
 
+# Phones and the web build get a lighter version: half the particles, fewer
+# stars, no stage-light beams and no anti-aliasing. Desktop gets 2x MSAA.
+# Pass --plain-levels after -- to skip this whole pass (for comparisons).
+var low := false
+
+func particles(n: int) -> int:
+	return maxi(4, n/2) if low else n
+
 func apply():
 	level = get_parent() as Node3D
+	if "--plain-levels" in OS.get_cmdline_user_args(): return
+	low = OS.has_feature("mobile") or OS.has_feature("web")
+	if low:
+		cfg = cfg.duplicate()
+		cfg.stars = int(cfg.stars/3)
+	elif get_viewport().msaa_3d == Viewport.MSAA_DISABLED:
+		get_viewport().msaa_3d = Viewport.MSAA_2X
 	make_textures()
 	light_and_sky()
 	if theme == "plant":
@@ -541,6 +556,7 @@ func street(city: Node3D):
 	for i in range(7):
 		var lane := -2.3 if i%2==0 else 2.3
 		car(Vector3(lane,-5.24,15.0-i*5.2+rng.randf_range(-1,1)), colors[i%colors.size()], lane > 0)
+	park_cars()
 	if not day:
 		# Glowing manholes and puddles of lamplight.
 		var pools := []
@@ -560,21 +576,47 @@ func street(city: Node3D):
 		disc.height = 1.0
 		scatter(disc, pool_mat, pools)
 
+# Parked cars, batched: six draw calls for the whole street.
+var car_parts := {}
+
 func car(at: Vector3, color: Color, flip: bool):
-	var root := Node3D.new()
-	add_child(root)
-	root.position = at
-	root.rotation.y = PI if flip else 0.0
-	var paint := Art.box(root, Vector3(0,0.42,0), Vector3(1.55,0.5,3.2), color, 0.35)
-	paint.material_override.roughness = 0.3
-	Art.box(root, Vector3(0,0.86,-0.15), Vector3(1.32,0.42,1.7), color.darkened(0.15), 0.35)
-	Art.box(root, Vector3(0,0.86,-0.15), Vector3(1.36,0.3,1.5), Color("1c2a44"), 0.6).material_override.roughness = 0.12
+	var base := Transform3D(Basis(Vector3.UP, PI if flip else 0.0), at)
+	var parts := [["body", Vector3(0,0.42,0), Vector3(1.55,0.5,3.2), color],
+		["body", Vector3(0,0.86,-0.15), Vector3(1.32,0.42,1.7), color.darkened(0.15)],
+		["glass", Vector3(0,0.86,-0.15), Vector3(1.36,0.3,1.5), Color.WHITE]]
 	for x: float in [-0.72,0.72]:
-		for z in [-1.05,1.05]:
-			Art.cylinder(root, Vector3(x,0.24,z), 0.27, 0.2, Color("15151f")).rotation.z = PI/2
-	for x in [-0.5,0.5]:
-		Art.box(root, Vector3(x,0.48,1.61), Vector3(0.32,0.12,0.04), Color("fff4d6"), 0.0).material_override = soft(Color("fff4d6"), 2.5)
-		Art.box(root, Vector3(x,0.48,-1.61), Vector3(0.3,0.1,0.04), Color("ff3355")).material_override = soft(Color("ff3355"), 2.0)
+		for z: float in [-1.05,1.05]:
+			parts.append(["wheel", Vector3(x,0.24,z), Vector3(0.2,0.54,0.54), Color.WHITE])
+	for x: float in [-0.5,0.5]:
+		parts.append(["head", Vector3(x,0.48,1.61), Vector3(0.32,0.12,0.04), Color.WHITE])
+		parts.append(["tail", Vector3(x,0.48,-1.61), Vector3(0.3,0.1,0.04), Color.WHITE])
+	for part in parts:
+		var kind: String = part[0]
+		if not car_parts.has(kind): car_parts[kind] = []
+		car_parts[kind].append([base * Transform3D(Basis().scaled(part[2]), part[1]), part[3]])
+
+func park_cars():
+	var looks := {"body": soft(Color.WHITE), "glass": soft(Color("1c2a44")), "wheel": soft(Color("15151f")),
+		"head": soft(Color("fff4d6"), 2.5), "tail": soft(Color("ff3355"), 2.0)}
+	looks.body.vertex_color_use_as_albedo = true
+	looks.body.metallic = 0.35
+	looks.body.roughness = 0.3
+	looks.glass.metallic = 0.6
+	looks.glass.roughness = 0.12
+	for kind in car_parts:
+		var list: Array = car_parts[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = kind == "body"
+		mm.mesh = box_mesh()
+		mm.instance_count = list.size()
+		for i in range(list.size()):
+			mm.set_instance_transform(i, list[i][0])
+			if kind == "body": mm.set_instance_color(i, list[i][1])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = looks[kind]
+		add_child(node)
 
 func accents(city: Node3D):
 	var gold: Color = GOLDS[0]
@@ -606,7 +648,7 @@ func sparkle(owner: Node3D, color: Color):
 	owner.add_child(motes)
 	var s := owner.scale
 	motes.scale = Vector3(1.0/maxf(s.x,0.01), 1.0/maxf(s.y,0.01), 1.0/maxf(s.z,0.01))
-	motes.amount = 10
+	motes.amount = particles(10)
 	motes.lifetime = 1.4
 	motes.preprocess = 1.4
 	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE_SURFACE
@@ -749,7 +791,7 @@ func steam_vents(spots: Array, tint: Color):
 		var puff := CPUParticles3D.new()
 		add_child(puff)
 		puff.position = at
-		puff.amount = 14
+		puff.amount = particles(14)
 		puff.lifetime = 3.2
 		puff.preprocess = 3.0
 		puff.direction = Vector3.UP
@@ -919,6 +961,7 @@ func festival_props():
 		beam_mat.albedo_color = Color(colors[i].r, colors[i].g, colors[i].b, 0.07)
 		beam_mat.disable_receive_shadows = true
 		var beam := Art.shape(rig, cone, Vector3(0,0,-4.5), Color.WHITE)
+		beam.visible = not low
 		beam.material_override = beam_mat
 		beam.rotation.x = PI/2
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -938,7 +981,7 @@ func fireworks():
 		burst.emitting = false
 		burst.one_shot = true
 		burst.explosiveness = 0.95
-		burst.amount = 70
+		burst.amount = particles(70)
 		burst.lifetime = 1.8
 		burst.direction = Vector3.UP
 		burst.spread = 180
@@ -987,7 +1030,7 @@ func confetti():
 	var bits := CPUParticles3D.new()
 	add_child(bits)
 	bits.position = Vector3(0,8,0)
-	bits.amount = 140
+	bits.amount = particles(140)
 	bits.lifetime = 7.0
 	bits.preprocess = 7.0
 	bits.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX

@@ -27,6 +27,10 @@ func run():
 		for i in range(150): await physics_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("%s/%s-%s-play.png" % [out,key,tag])
+		print("RINFO %s draws=%d objects=%d prims=%d" % [key,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		var eye := Camera3D.new()
 		level.add_child(eye)
 		eye.fov = 55
