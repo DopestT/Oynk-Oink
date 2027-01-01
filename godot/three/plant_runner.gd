@@ -13,6 +13,8 @@ const RunnerGear = preload("res://three/runner_gear.gd")
 const RotorSpin = preload("res://three/rotor_spin.gd")
 # Each pig's special, done with Action anywhere on the run.
 const SPECIALS := ["ROCKET KICK", "GROUND SMASH", "PIXEL BLINK", "SPRING PAD", "SOUND BLAST", "MAGNET", "PROPELLER HOP", "SLOW TIME"]
+# The specials made so far. The others smash crates until theirs are in.
+const BUILT := [5, 6]
 const COOLDOWN := [1.2, 1.2, 1.2, 1.6, 1.6, 2.0, 1.4, 4.0]
 
 const RUN_SPEED := 8.0
@@ -953,7 +955,8 @@ func _process(delta):
 			node.position = hero.position + Vector3(0, 0.1, 0)
 	effects = keep
 	var ready := special_cool <= 0.0
-	special_label.text = ("%s  %s" % [SPECIALS[selected], "READY" if ready else "..."]) + "\nSPACE  /  SWIPE DOWN"
+	var move: String = SPECIALS[selected] if selected in BUILT else "SMASH"
+	special_label.text = ("%s  %s" % [move, "READY" if ready else "..."]) + "\nSPACE  /  SWIPE DOWN"
 	special_label.modulate = Color(1,1,1,1) if ready else Color(1,1,1,0.45)
 	special_label.visible = level_started and not level_finished
 
