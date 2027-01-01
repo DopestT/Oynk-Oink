@@ -109,3 +109,26 @@ Pictures: `godot --path godot --script res://tools/run_shots.gd -- /tmp/shots ta
 Triangles a frame at the picture spots (software renderer): Power Plant 178 to 281 thousand,
 Service Alley 179 to 302 thousand, Festival Square 169 to 299 thousand; each loads in under
 a second.
+
+## Power Plant as a runner (Jan 1, beside the tour)
+`godot/three/plant_runner.tscn`, launched with `05-Power-Plant-Runner.command`. The tour and
+menu still play the four rebuilt levels until the runner has been tried.
+- The pig runs by itself at 8 m/s along a 340 m path that winds left and right, about 42 s.
+- Keys: Left / Right (A / D) change lane, Up / W / J jump, Space or Down / S act.
+  Touch: swipe left or right to change lane, tap or swipe up to jump, swipe down to act.
+  The on-screen stick is hidden in the runner.
+- Crew rings tag a pig in: Truffle starts, Glitch zaps the bridge down on the way in, Oynk
+  kicks the core into its socket to lift the shutter, Nibbles runs the drones and the catwalk.
+- Things to react to: crates (smash them, bounce on them, or bonk and slow down), low pipes
+  to jump, gaps, red live plates in set lanes, drones that watch one lane each and move on
+  every 1.5 s, barrels that roll toward you, a spring up to the high catwalk. Checkpoints
+  every 20 to 40 m, and a short pause before the run picks up again.
+- Specials so far: Truffle's magnet pulls in the energy ahead; Nibbles' propeller hat spins
+  up and lifts him over things (in place of the tunnel dive, which has no tunnel here).
+  A label bottom right says when the special is ready.
+- Truffle runs without the cane (`three/runner_gear.gd` copies the mesh without it and puts a
+  small horseshoe magnet in that hand; the model file is unchanged).
+- Tests: `three/plant_runner_route.gd` (add `-- --bonus` for the wings), `three/runner_touch_test.gd`.
+- Web build for phones: the runner as the main scene in `/mnt/project-files/oinkoynk-builds/oinkoynk-runner-web.zip`
+  (made with `--export-pack "Web"` on the export presets from claude/itch-export, with the
+  Dec 31 web shell).

@@ -45,6 +45,7 @@ func run():
 		elif "clock" in level: level.clock = s[2]
 		level.fly_left = 0.0
 		level.wings.hide()
+		if s.size() > 5 and level.selected != s[5]: level.select_hero(s[5])
 		if s.size() > 4 and level.has_method("shot_state"): level.shot_state(s[4])
 		if s[3]:
 			level.fly_left = 6.0
