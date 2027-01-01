@@ -10,6 +10,10 @@ const TABLE := {
 	"step_deck": [["step_deck_1","step_deck_2","step_deck_3","step_deck_4"], -14.0, 0.07, false],
 	"step_metal": [["step_metal_1","step_metal_2","step_metal_3","step_metal_4"], -14.5, 0.07, false],
 	"step_wood": [["step_wood_1","step_wood_2","step_wood_3","step_wood_4"], -13.0, 0.07, false],
+	# Running feet in the runner levels: lower and fuller, still under the specials and pickups.
+	"run_deck": [["run_deck_1","run_deck_2","run_deck_3","run_deck_4"], -13.0, 0.06, false],
+	"run_metal": [["run_metal_1","run_metal_2","run_metal_3","run_metal_4"], -13.5, 0.06, false],
+	"run_wood": [["run_wood_1","run_wood_2","run_wood_3","run_wood_4"], -12.5, 0.06, false],
 	"jump": [["jump_1","jump_2"], -8.0, 0.04, false],
 	"land_deck": [["land_deck_1","land_deck_2"], -8.0, 0.05, false],
 	"land_metal": [["land_metal_1","land_metal_2"], -8.0, 0.05, false],

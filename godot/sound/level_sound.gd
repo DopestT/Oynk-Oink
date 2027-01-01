@@ -159,14 +159,20 @@ func hear_pig(dt: float):
 		hurry = maxf(0.0,hurry-dt)
 
 func hear_feet(speed: float, grounded: bool):
-	var gait = level.gait
+	# A runner level has its own running gait, with a moment in the air between feet.
+	var running: bool = "run_gait" in level and level.run_gait != null
+	var gait = level.run_gait if running else level.gait
 	if not gait: return
 	for i in range(2):
 		# Where this foot is in its stride. It touches down as the count wraps to zero.
 		var f := fposmod(gait.phase+0.5*i-(0.5-gait.contact)*0.5,1.0)
 		if feet[i] > 0.6 and f < 0.4 and grounded and speed > 0.7 and gait.blend > 0.25 and since_step > STEP_RATE:
 			since_step = 0.0
-			play("step_"+surface(),clampf((speed-4.0)*1.4,-5.0,3.5)-1.5*i,12.0*log(HEFT[pig])/log(2.0))
+			if running:
+				# Heavier pigs land lower and a touch louder. No two steps quite alike.
+				play("run_"+surface(),gait.thud+dice.randf_range(-1.2,0.6)-1.0*i,12.0*log(HEFT[pig])/log(2.0))
+			else:
+				play("step_"+surface(),clampf((speed-4.0)*1.4,-5.0,3.5)-1.5*i,12.0*log(HEFT[pig])/log(2.0))
 		feet[i] = f
 
 func surface() -> String:

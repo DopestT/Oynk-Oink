@@ -123,6 +123,14 @@ menu still play the four rebuilt levels until the runner has been tried.
   to jump, gaps, red live plates in set lanes, drones that watch one lane each and move on
   every 1.5 s, barrels that roll toward you, a spring up to the high catwalk. Checkpoints
   every 20 to 40 m, and a short pause before the run picks up again.
+- The pigs run for real here (`three/run_gait.gd`), not the walk sped up: each foot is planted
+  for a moment and travels back at the run's speed, so it never slides, both feet leave the
+  ground between steps, the body leans in and the arms pump. Each pig has its own weight:
+  Porkchop and Grumble take long, heavy strides and sink on landing; Nibbles and Penny are
+  light and bouncy. Footsteps are lower and fuller than the walk's (`run_metal`, `run_wood`,
+  `run_deck` in sound/bank.gd, drawn by tools/make_sounds.py), land exactly as each foot
+  does, never in the air, and sit under the specials and pickups. `tools/run_feet_reel.gd`
+  records all eight close up with their footsteps.
 - Specials, each on Action anywhere on the run, with a label bottom right when it's ready:
   Oynk rocket kick (the obstacle ahead goes flying), Porkchop ground smash (shatters what's
   close; a brick wall takes two smashes, cracks, then crumbles while the run waits at it),

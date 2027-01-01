@@ -395,6 +395,38 @@ for floor_name, floor_setup in STEPS.items():
     step_sounds(floor_name, floor_setup)
 
 
+# Running feet for the runner levels: a fuller, lower footfall than the walking
+# trot. The ball of the foot lands with a soft body thump, the toes follow a few
+# milliseconds later, and a short scuff trails off. Four of each, all different.
+RUN_STEPS = {
+    "deck": ([(210, 0.8, 0.024), (430, 0.7, 0.018), (860, 0.34, 0.01)], 2100, 0.55, 0.6),
+    "metal": ([(240, 0.6, 0.04), (560, 0.62, 0.044), (1120, 0.4, 0.03), (1890, 0.2, 0.022), (2900, 0.08, 0.016)], 3000, 0.45, 0.35),
+    "wood": ([(150, 0.9, 0.04), (300, 0.8, 0.03), (590, 0.42, 0.016), (1040, 0.16, 0.009)], 1500, 0.6, 0.45),
+}
+
+
+def run_step_sounds(surface, setup):
+    body, click, weight, scuff = setup
+    for k in range(4):
+        @sound(f"run_{surface}_{k + 1}")
+        def run_step(rng, body=body, click=click, weight=weight, scuff=scuff):
+            t = clock(0.17)
+            # Heavier when the whole body comes down on it.
+            out = drop(t, rng.uniform(112, 132), rng.uniform(48, 58), 38, rng.uniform(0.04, 0.052)) * 1.5 * weight
+            sole = ring(rng, t, [(f * rng.uniform(0.96, 1.04), a, d * 1.3) for f, a, d in body], 0.04)
+            sole += tap(rng, t, click * rng.uniform(0.9, 1.1), 0.6, 0.006) * 0.75
+            place(out, rng.uniform(0.002, 0.007), sole, 0.85)
+            toes = ring(rng, t, [(f * 1.12, a * 0.5, d) for f, a, d in body], 0.05)
+            place(out, rng.uniform(0.016, 0.026), toes, 0.35)
+            drag = hiss(rng, len(t), curve([(0, click * 0.8), (1, click * 0.45)], len(t)), 0.9) * hump(t, 0.008, 0.03)
+            place(out, 0.01, drag, scuff * 0.18)
+            return room(rng, drive(biquad(out, "high", 45), 1.15), 0.12, 0.08)
+
+
+for floor_name, floor_setup in RUN_STEPS.items():
+    run_step_sounds(floor_name, floor_setup)
+
+
 @sound("jump_1")
 @sound("jump_2")
 def jump(rng):

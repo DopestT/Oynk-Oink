@@ -9,6 +9,8 @@ extends "res://three/run_base.gd"
 # Keys: Left / Right (or A / D) change lane, Up / W / J jump, Space or
 # Down / S act. Touch: swipe left or right to change lane, tap or swipe up
 # to jump, swipe down to act.
+const RunGait = preload("res://three/run_gait.gd")
+var run_gait
 const RunnerGear = preload("res://three/runner_gear.gd")
 # Each pig's special, done with Action anywhere on the run.
 const SPECIALS := ["ROCKET KICK", "GROUND SMASH", "PIXEL BLINK", "SPRING PAD", "SOUND BLAST", "MAGNET", "PROPELLER HOP", "SLOW TIME"]
@@ -258,10 +260,35 @@ func _ready():
 	tint.hide()
 	layer.add_child(tint)
 
+func underfoot() -> String:
+	var p := hero.position
+	if p.z < BRIDGE_GAP[0] and p.z > BRIDGE_GAP[1]: return "wood"
+	if p.z < ROOF[0] and p.z > ROOF[1] and p.y > ROOF_Y - 0.6: return "wood"
+	# On top of a crate.
+	if p.y > ground(p.z) + 0.5 and p.y < ground(p.z) + 1.6: return "wood"
+	if p.z > -8.0 or p.z < RAMP_TO: return "deck"
+	return "metal"
+
 func select_hero(i: int):
+	var before = run_gait
 	super.select_hero(i)
 	RunnerGear.strip(hero, i)
 	special_cool = 0.0
+	# The walk stays on the pig for the menu and the tour levels. Here it runs.
+	if gait: gait.active = false
+	var rig := hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	run_gait = RunGait.new()
+	run_gait.bind(rig, i)
+	if is_instance_valid(before): run_gait.carry_on(before)
+
+func pose_after_move(delta: float, distance: Vector3, floor_contact: bool, vertical: float):
+	var speed := Vector2(distance.x, distance.z).length()/maxf(delta, 0.001)
+	action_time = maxf(0.0, action_time-delta)
+	if action_time <= 0:
+		play_loop("Idle")
+		anim.speed_scale = 1.0
+	if run_gait:
+		run_gait.sample(delta, speed, turn_rate, floor_contact, vertical, action_time > 0)
 
 func play_action():
 	# Nibbles' old move is a dive into a tunnel. On the run the propeller hat
@@ -1231,6 +1258,7 @@ func frame(dt: float, snap: bool):
 func _process(delta):
 	super._process(delta)
 	if not is_inside_tree(): return
+	surface_kind = underfoot()
 	var t := smooth_clock()
 	var deck := bridge.get_node("Deck") as Node3D
 	deck.rotation.x = lerpf(deck.rotation.x, 0.0 if zapped else -PI*0.45, 1.0-exp(-5.0*delta))
