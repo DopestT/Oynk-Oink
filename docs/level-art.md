@@ -123,9 +123,14 @@ menu still play the four rebuilt levels until the runner has been tried.
   to jump, gaps, red live plates in set lanes, drones that watch one lane each and move on
   every 1.5 s, barrels that roll toward you, a spring up to the high catwalk. Checkpoints
   every 20 to 40 m, and a short pause before the run picks up again.
-- Specials so far: Truffle's magnet pulls in the energy ahead; Nibbles' propeller hat spins
-  up and lifts him over things (in place of the tunnel dive, which has no tunnel here).
-  A label bottom right says when the special is ready.
+- Specials, each on Action anywhere on the run, with a label bottom right when it's ready:
+  Oynk rocket kick (the obstacle ahead goes flying), Porkchop ground smash (shatters what's
+  close; a brick wall takes two smashes, cracks, then crumbles while the run waits at it),
+  Glitch pixel blink (5 m ahead through anything), Penny spring pad (a giant leap), Snort
+  sound blast (clears 11 m ahead, drones too), Truffle magnet (pulls in energy), Nibbles
+  propeller hop (in place of the tunnel dive, also in the four tour levels), Grumble slow
+  time (half speed for a moment, with a blue tint). Shown and checked by
+  `three/runner_specials_reel.gd`.
 - Truffle runs without the cane (`three/runner_gear.gd` copies the mesh without it and puts a
   small horseshoe magnet in that hand; the model file is unchanged).
 - Tests: `three/plant_runner_route.gd` (add `-- --bonus` for the wings), `three/runner_touch_test.gd`.
