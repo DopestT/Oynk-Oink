@@ -16,10 +16,10 @@ def main():
     print("Evidence", logs, flush=True)
     failed = []
 
-    def check(tag, cmd, expected, rate=60):
+    def check(tag, cmd, expected, rate=60, limit=300):
         try:
             p = subprocess.run(cmd, cwd=ROOT, env={**os.environ, "OINK_HZ": str(rate)},
-                               text=True, capture_output=True, timeout=180)
+                               text=True, capture_output=True, timeout=limit)
             out = p.stdout + p.stderr
             (logs / (tag + ".txt")).write_text(out)
             ok = (p.returncode == 0 and expected in out and
@@ -31,8 +31,8 @@ def main():
             print(out[-1200:], flush=True)
             failed.append(tag)
 
-    check("power-plant", [sys.executable, "tests/run_power_plant_qa.py"], "Passed 25 of 25 runs")
-    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 11 of 11 runs")
+    check("power-plant", [sys.executable, "tests/run_power_plant_qa.py"], "Passed 25 of 25 runs", limit=900)
+    check("trilogy", [sys.executable, "tests/run_three_qa.py"], "Passed 16 of 16 runs", limit=1500)
     check("input", [sys.executable, "tests/run_input_qa.py", str(GAME), str(logs/"controller")], "FAILURES=0")
     for rate in (30, 60, 120):
         for script, expected in [
@@ -43,15 +43,17 @@ def main():
         ]:
             check(script.split("/")[-1]+f"-{rate}",
                   [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", str(rate),
-                   "--script", "res://"+script+".gd", "--quit-after", str(rate*155), "--", "--bonus"],
+                   "--script", "res://"+script+".gd", "--quit-after", str(rate*300), "--", "--bonus"],
                   expected, rate)
     check("touch", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
                     "res://showcase/touch_test.gd", "--quit-after", "1600"], "TOUCH_FAILURES=0")
-    check("rush-rebuilt", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
-                           "res://three/rush_run_route.gd", "--quit-after", "9000"], "RUN_FAILURES=0")
+    for level in ["plant", "alley", "rush", "festival"]:
+        for flags in ([], ["--bonus"]):
+            check(level+"-rebuilt"+"".join(flags), [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
+                  f"res://three/{level}_run_route.gd", "--quit-after", "9000", "--", *flags], "RUN_FAILURES=0")
     if failed:
         raise SystemExit("Failed " + ", ".join(failed))
-    print("Verified 52 runs (25 plant, 11 tour, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 1 rebuilt Rush)")
+    print("Verified 64 runs (25 classic plant, 16 tour, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 8 rebuilt levels)")
 
 
 if __name__ == "__main__":

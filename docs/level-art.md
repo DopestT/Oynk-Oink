@@ -49,8 +49,8 @@ Sign texts (OINK DELI, 24 HR BUNS, SNOUT & CO, OINKFEST, PARADE) are original.
       --script res://tools/level_shots.gd -- /tmp/shots after
 
 ## Morning Rush, rebuilt (new scene beside the old one)
-`godot/three/rush_run.tscn`, launched with `03b-Morning-Rush-Rebuilt.command`. The original
-`rush.tscn` and its tests are unchanged.
+`godot/three/rush_run.tscn`, launched with `03-Morning-Rush.command`. The original
+`rush.tscn` and its tests are unchanged (`Classic-03-Morning-Rush.command`).
 - A rooftop run into the screen: gaps, ramps up and down, a plaza, a drawbridge, a tram
   crossing, an awning that bounces you up to the roofs, a swinging sign, a roof gap and a
   clock tower plaza. Crates break with Space for energy.
@@ -77,3 +77,35 @@ roof clutter cast no shadow, the sun uses two shadow splits in this level, lamps
 one low-poly sphere, and the cheering crew is only drawn near the finish.
 The tram, the sign and the wings now blend between physics steps like the rest (see
 docs/quality-pass.md). `tools/tri_probe.gd` lists where the triangles go.
+
+## The other three, rebuilt (Jan 1)
+All four tour levels are now runs in the rebuilt Morning Rush style. `Tour.SCENES` plays
+`plant_run`, `alley_run`, `rush_run` and `festival_run`; the first versions stay in the
+project as `Tour.CLASSICS`, with their tests, and open with the `Classic-0x-*.command`
+launchers. Played on their own, classic levels lead on to the next classic level.
+
+Shared pieces live in `three/run_base.gd`: the path built from segments (`seg()`), crates,
+houses and neon, lamp posts, bunting, pots, birds, steam, the cheering crew, the wings and
+the "WHEN PIGS FLY" billboard roof, a bounce pad helper, the low chase camera, and the
+baking that keeps draw calls low. Each level adds its own mechanic and hazards:
+- Power Plant (`plant_run`, night): Glitch restarts the generator and a bridge slides out;
+  Oynk kicks the core into its socket and the shutter lifts; a floor that sparks on a
+  3.6 s beat; a spring up to the high catwalk; a patrol drone with a searchlight; the exit
+  yard. Billboard: "(power permitting)".
+- Service Alley (`alley_run`, dusk): Porkchop smashes the delivery shutters; a grate bridge
+  of three steam vents on a 4.2 s beat; a courier bot across the lane; a striped awning
+  bounces you to the rooftops; neon shop signs, fire escapes, dumpsters, rooftop fans.
+  Billboard: "(parking permitting)".
+- Festival Square (`festival_run`, night): Snort's shockwave rolls two drums onto their pads
+  and the barrier drops; a bass drum bounces you onto the stage; the lantern parade float
+  rolls across on a 6.4 s cycle; a second drum up to the balconies; food stalls, swaying
+  lanterns, balloons, confetti, stage spotlights, fireworks. Billboard: "(fireworks permitting)".
+
+Tests: `three/plant_run_route.gd`, `alley_run_route.gd`, `festival_run_route.gd` (add
+`-- --bonus` for the wings route), and the full tour in `three/route.gd` (`--plant`,
+`--alley`, `--rush`, `--festival` for one level; `--classic` for the first versions).
+Pictures: `godot --path godot --script res://tools/run_shots.gd -- /tmp/shots tag res://three/plant_run.tscn`.
+
+Triangles a frame at the picture spots (software renderer): Power Plant 178 to 281 thousand,
+Service Alley 179 to 302 thousand, Festival Square 169 to 299 thousand; each loads in under
+a second.

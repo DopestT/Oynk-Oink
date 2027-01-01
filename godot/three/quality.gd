@@ -13,8 +13,15 @@ func press(k: Key, down: bool):
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
 
+# These checks were written for the first versions of the levels (and the
+# rebuilt Morning Rush). The rebuilt tour gets its own checks below.
+const OLD := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush_run.tscn","res://three/festival.tscn"]
+
 func start(n: int):
-	change_scene_to_file(Tour.SCENES[n-1])
+	await start_at(OLD[n-1])
+
+func start_at(path: String):
+	change_scene_to_file(path)
 	for i in range(8): await process_frame
 	p = current_scene
 	await tap(KEY_ENTER)
@@ -24,8 +31,9 @@ func put(at: Vector3):
 	p.walker.position = at
 	await linger(0.1)
 
-func exit_jump(n: int, ahead: float):
-	await start(n)
+func exit_jump(n, ahead: float):
+	if n is String: await start_at(n)
+	else: await start(n)
 	p.step = 3
 	var gate: Vector3 = p.city.exit_point
 	await put(gate+Vector3(0,0.02,3.9))
@@ -153,8 +161,9 @@ func lift_and_hit():
 	press(KEY_DOWN,false)
 
 func hints_fit():
-	for n in [2,3,4]:
-		await start(n)
+	for n in [2,3,4,5,6,7]:
+		if n > 4: await start_at(Tour.SCENES[[0,1,3][n-5]])
+		else: await start(n)
 		for s in range(4):
 			p.step = s
 			for who in range(8):
@@ -166,7 +175,7 @@ func hints_fit():
 
 func run():
 	await load_test_stage(2)
-	for n in [2,3,4]:
+	for n in [2,3,4,Tour.SCENES[0],Tour.SCENES[1],Tour.SCENES[3]]:
 		await exit_jump(n,3.6)
 		await exit_jump(n,2.4)
 	await hop_round(2)

@@ -7,6 +7,8 @@ func retry():
 	expect(not p.level_started and p.step == 0 and p.damage_count == 0 and not p.ball_locked,"retry resets only this course")
 
 func run():
+	# These checks are about the first versions of the levels.
+	tour = Tour.CLASSICS
 	await load_test_stage(2)
 	await tap(KEY_ENTER)
 	await tap(KEY_1)

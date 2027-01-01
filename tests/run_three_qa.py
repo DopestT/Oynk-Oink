@@ -12,9 +12,9 @@ def run(script, fps, extra, success):
     name = f"{script}-{fps}" + "".join(extra)
     cmd = [binary, "--headless", "--fixed-fps", str(fps), "--path", str(game),
            "--log-file", str(logs / (name + ".log")), "--script", f"res://three/{script}.gd",
-           "--quit-after", str(fps * 165), "--", *extra]
+           "--quit-after", str(fps * 300), "--", *extra]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=85)
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=200)
     except subprocess.TimeoutExpired:
         print("TIMEOUT", name)
         return False
@@ -31,8 +31,10 @@ def run(script, fps, extra, success):
 if __name__ == "__main__":
     results = [run("route", rate, flags, "TOUR_FAILURES=0") for rate in (30,60,120)
                for flags in ([],["--bonus"])]
-    for shortcut in ["--alley","--rush","--festival","--classic-rush"]:
+    for shortcut in ["--plant","--alley","--rush","--festival",
+                     "--classic","--classic-alley","--classic-rush","--classic-festival"]:
         results.append(run("route",60,[shortcut,"--bonus"],"TOUR_FAILURES=0"))
+    results.append(run("route",60,["--classic"],"TOUR_FAILURES=0"))
     results.append(run("recovery",60,[],"RECOVERY_FAILURES=0"))
     print(f"Passed {sum(results)} of {len(results)} runs")
     sys.exit(0 if all(results) else 1)

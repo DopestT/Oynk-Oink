@@ -1,7 +1,10 @@
 extends RefCounted
 # This run lives on the SceneTree. Never open or mutate the Coffee save ledger.
-const SCENES := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush_run.tscn","res://three/festival.tscn"]
-# The first Morning Rush, kept in the project and in its own tests.
+# The four levels of the tour, all rebuilt as runs in the Morning Rush style.
+const SCENES := ["res://three/plant_run.tscn","res://three/alley_run.tscn","res://three/rush_run.tscn","res://three/festival_run.tscn"]
+# The first versions of the four levels, kept in the project and in their own
+# tests. Played on their own, they lead on to each other.
+const CLASSICS := ["res://three/plant.tscn","res://three/alley.tscn","res://three/rush.tscn","res://three/festival.tscn"]
 const CLASSIC_RUSH := "res://three/rush.tscn"
 const TITLES := ["Power Plant","Service Alley","Morning Rush","Festival Square"]
 const KEY := &"oinK_three_results"
@@ -27,5 +30,6 @@ static func go(game: Node, number: int):
 		if app and app.active:
 			app.home(true)
 			return
-	if tree.change_scene_to_file(SCENES[number-1]) != OK:
+	var list: Array = CLASSICS if game.scene_file_path in CLASSICS else SCENES
+	if tree.change_scene_to_file(list[number-1]) != OK:
 		push_error("Could not load " + TITLES[number-1])

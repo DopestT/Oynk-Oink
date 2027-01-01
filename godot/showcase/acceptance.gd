@@ -66,13 +66,15 @@ func run():
 	await tap(KEY_R)
 	await frames(9)
 	verify(not current_scene.level_started,"restart resets state")
-	await play_plant("")
+	p = current_scene
+	for i in range(12): await process_frame
+	await plant_run()
 	if failures==0: await go_next(2)
-	if failures==0: await alley()
+	if failures==0: await alley_run()
 	if failures==0: await go_next(3)
 	if failures==0: await rush_run()
 	if failures==0: await go_next(4)
-	if failures==0: await festival()
+	if failures==0: await festival_run()
 	if failures: quit(1); return
 	verify(app.stored and app.earned()==12 and app.total>0,"all twelve medals saved")
 	await tap(KEY_ENTER)

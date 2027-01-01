@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Oynkopolis rebuilt Morning Rush. Keep alongside the godot directory.
+# OINKOYNK Level 4, Festival Square (Snort). Keep alongside the godot directory.
 set -eu
 cd "${0:A:h}/godot"
 engine=/opt/homebrew/bin/godot
@@ -9,4 +9,4 @@ if [[ ! -x "$engine" ]]; then
     exit 1
 fi
 if [[ ! -d .godot/imported ]]; then "$engine" --headless --path . --import; fi
-exec "$engine" --path . res://three/rush_run.tscn "$@"
+exec "$engine" --path . res://three/festival.tscn "$@"

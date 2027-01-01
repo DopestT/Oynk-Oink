@@ -18,8 +18,9 @@ func aim_at_bank(offset: float):
 		expect(p.ball_locked and p.practice_ball.freeze,"solved bank stays locked")
 
 func next_stage(n: int):
-	# These checks time the first Morning Rush's tram, so they load that scene.
-	change_scene_to_file(Tour.CLASSIC_RUSH if n==3 else Tour.SCENES[n-1])
+	# These checks aim at the marked circles of the first versions of the levels.
+	tour = Tour.CLASSICS
+	change_scene_to_file(Tour.CLASSICS[n-1])
 	for i in range(8): await process_frame
 	p = current_scene
 
@@ -38,6 +39,8 @@ func magnet(offset: float):
 	expect(await wait_for(func(): return p.docked and p.cleared_beam,4.3) and p.damage_count==0,"early rail cue still gives a clean jump")
 
 func run():
+	# These checks are about the first versions of the levels.
+	tour = Tour.CLASSICS
 	await load_test_stage(2)
 	await aim_at_bank(0.33)
 	await next_stage(2)

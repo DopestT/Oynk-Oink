@@ -45,7 +45,8 @@ func every_file():
 func run():
 	Bank.tracing = true
 	every_file()
-	await play_plant(Tour.SCENES[0])
+	tour = Tour.CLASSICS
+	await play_plant(Tour.CLASSICS[0])
 	heard("Power Plant",["go","step_deck","step_metal","jump","land_metal","pig_a","link","generator","kick","plate","relay","gate","loop_lift","lift_stop","loop_grid","grid_on","loop_generator","pickup","clear","air_plant"])
 	pace("Power Plant")
 	if failures==0: await go_next(2)

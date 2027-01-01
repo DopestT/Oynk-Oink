@@ -1,17 +1,19 @@
 extends "res://power_plant_route_test.gd"
 const Tour = preload("res://three/tour.gd")
+# Which four levels this run plays: the rebuilt tour, or with --classic the first versions.
+var tour: Array = Tour.SCENES
 
 func go_next(number: int):
 	await tap(KEY_ENTER)
 	for i in range(5): await process_frame
 	p = current_scene
-	expect(p != null and p.scene_file_path == Tour.SCENES[number-1] and not p.level_started, "arrive on level %d" % number)
+	expect(p != null and p.scene_file_path == tour[number-1] and not p.level_started, "arrive on level %d" % number)
 
 func move_to(axis: int, goal: float):
 	if absf(p.hero.position[axis]-goal) > 0.052: await walk(axis,goal)
 
 func load_test_stage(number: int):
-	p = load(Tour.SCENES[number-1]).instantiate()
+	p = load(tour[number-1]).instantiate()
 	root.add_child(p)
 	current_scene = p
 	for i in range(8): await process_frame
@@ -432,36 +434,61 @@ func festival_run():
 
 func run():
 	var args := OS.get_cmdline_user_args()
-	var full := not ("--rush" in args or "--alley" in args or "--festival" in args or "--classic-rush" in args)
+	if "--classic" in args or "--classic-alley" in args or "--classic-festival" in args or "--classic-rush" in args:
+		await run_classic(args)
+		return
+	# The rebuilt tour: all four levels, or one with --plant, --alley, --rush or --festival.
+	var full := not ("--plant" in args or "--alley" in args or "--rush" in args or "--festival" in args)
+	var first := 1
+	if "--alley" in args: first = 2
+	elif "--rush" in args: first = 3
+	elif "--festival" in args: first = 4
+	await load_test_stage(first)
+	var plays := [plant_run, alley_run, rush_run, festival_run]
+	for n in range(first, 5):
+		if failures: break
+		await plays[n-1].call()
+		if not full: break
+		if failures == 0 and n < 4: await go_next(n+1)
+	if failures==0:
+		var results: Dictionary = get_meta(Tour.KEY,{})
+		expect(results.has(first) and (not full or results.size()==4 and p.finish_text.text.contains("ALL FOUR")), "correct summary")
+		if bonus and full: expect(p.finish_text.text.contains("4 / 4 fuses"),"all fuses")
+		print("RESULTS=",results)
+		if full:
+			await go_next(1)
+			expect(not has_meta(Tour.KEY), "fresh tour clears only session totals")
+	print("TOUR_FAILURES=",failures)
+	quit(1 if failures else 0)
+
+# The first versions of the four levels, as they were before the rebuild.
+func run_classic(args: Array):
+	tour = Tour.CLASSICS
+	var full := "--classic" in args
 	if full:
-		await play_plant(Tour.SCENES[0])
+		await play_plant(tour[0])
 		if failures==0: await go_next(2)
-	elif "--festival" in args: await load_test_stage(4)
-	elif "--rush" in args: await load_test_stage(3)
-	elif "--classic-rush" in args:
-		p = load(Tour.CLASSIC_RUSH).instantiate()
-		root.add_child(p)
-		current_scene = p
-		for i in range(8): await process_frame
+	elif "--classic-festival" in args: await load_test_stage(4)
+	elif "--classic-rush" in args: await load_test_stage(3)
 	else: await load_test_stage(2)
-	if failures==0 and p.scene_file_path==Tour.SCENES[1]:
+	if failures==0 and p.scene_file_path==tour[1]:
 		await alley()
 		if failures==0: await go_next(3)
-	if failures==0 and p.scene_file_path==Tour.CLASSIC_RUSH:
+	if failures==0 and p.scene_file_path==tour[2]:
 		await rush()
-		print("TOUR_FAILURES=",failures)
-		quit(1 if failures else 0)
-		return
-	if failures==0 and p.scene_file_path==Tour.SCENES[2]:
-		await rush_run()
-		if failures==0: await go_next(4)
+		if failures==0 and full: await go_next(4)
+		elif not full:
+			print("TOUR_FAILURES=",failures)
+			quit(1 if failures else 0)
+			return
 	if failures==0: await festival()
 	if failures==0:
 		var results: Dictionary = get_meta(Tour.KEY,{})
 		expect(results.has(4) and (not full or results.size()==4 and p.finish_text.text.contains("ALL FOUR")), "correct summary")
 		if bonus and full: expect(p.finish_text.text.contains("4 / 4 fuses"),"all fuses")
 		print("RESULTS=",results)
-		await go_next(1)
-		expect(not has_meta(Tour.KEY), "fresh tour clears only session totals")
+		if full:
+			await go_next(1)
+			expect(not has_meta(Tour.KEY), "fresh classic tour clears only session totals")
 	print("TOUR_FAILURES=",failures)
 	quit(1 if failures else 0)

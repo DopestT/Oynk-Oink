@@ -9,4 +9,4 @@ if [[ ! -x "$engine" ]]; then
     exit 1
 fi
 if [[ ! -d .godot/imported ]]; then "$engine" --headless --path . --import; fi
-exec "$engine" --path . res://three/rush.tscn "$@"
+exec "$engine" --path . res://three/rush_run.tscn "$@"
