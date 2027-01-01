@@ -106,6 +106,9 @@ func _ready():
 # Pass --plain-levels after -- to skip this whole pass (for comparisons).
 var low := false
 var far_z := 0.0
+# The sky layers of a run (stars, far skyline, moon, clouds). A long level
+# moves them along with the pig so they always stay far ahead.
+var sky_parts: Array[Node3D] = []
 
 func particles(n: int) -> int:
 	return maxi(4, n/2) if low else n
@@ -520,11 +523,14 @@ func dress_city():
 	if theme.begins_with("run"):
 		# The runs build their own world; only the sky, far layers and light pass here.
 		far_z = -150.0
+		var before := get_child_count()
 		stars(cfg.stars)
 		horizon()
 		if theme == "run": clouds(Color("fffaf2"), 12, 26, -150)
 		elif theme == "run_alley": clouds(Color("ff9e8c"), 8, 28, -150)
 		else: clouds(Color("3c3466"), 6, 30, -150)
+		for i in range(before, get_child_count()):
+			if get_child(i) is Node3D: sky_parts.append(get_child(i))
 		if theme == "run_festival": fireworks()
 		glow_up(level, false)
 		accents(city)

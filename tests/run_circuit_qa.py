@@ -54,11 +54,13 @@ def main():
     for flags in ([], ["--bonus"]):
         check("runner"+"".join(flags), [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
               "res://three/plant_runner_route.gd", "--quit-after", "9000", "--", *flags], "RUN_FAILURES=0")
+    check("runner-specials", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
+          "res://three/runner_specials_reel.gd", "--quit-after", "4000"], "REEL_FAILURES=0")
     check("runner-touch", [BINARY, "--headless", "--path", str(GAME), "--fixed-fps", "60", "--script",
           "res://three/runner_touch_test.gd", "--quit-after", "1200"], "TOUCH_FAILURES=0")
     if failed:
         raise SystemExit("Failed " + ", ".join(failed))
-    print("Verified 67 runs (25 classic plant, 16 tour, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 8 rebuilt levels, 3 runner)")
+    print("Verified 68 runs (25 classic plant, 16 tour, 2 input, 3 motion, 3 precision, 3 quality, 3 campaign, 1 touch, 8 rebuilt levels, 4 runner)")
 
 
 if __name__ == "__main__":

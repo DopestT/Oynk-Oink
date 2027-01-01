@@ -10,11 +10,10 @@ extends "res://three/run_base.gd"
 # Down / S act. Touch: swipe left or right to change lane, tap or swipe up
 # to jump, swipe down to act.
 const RunnerGear = preload("res://three/runner_gear.gd")
-const RotorSpin = preload("res://three/rotor_spin.gd")
 # Each pig's special, done with Action anywhere on the run.
 const SPECIALS := ["ROCKET KICK", "GROUND SMASH", "PIXEL BLINK", "SPRING PAD", "SOUND BLAST", "MAGNET", "PROPELLER HOP", "SLOW TIME"]
 # The specials made so far. The others smash crates until theirs are in.
-const BUILT := [5, 6]
+const BUILT := [0, 1, 2, 3, 4, 5, 6, 7]
 const COOLDOWN := [1.2, 1.2, 1.2, 1.6, 1.6, 2.0, 1.4, 4.0]
 
 const RUN_SPEED := 8.0
@@ -31,6 +30,9 @@ const SPARK_LIVE := [[-1,0], [0,1], [-1,1], [0,1]]
 const OYNK_RING := -126.0
 const CORE_Z := -142.0
 const NIBBLES_RING := -164.5
+const PORKCHOP_RING := -277.0
+const WALL_Z := -284.0
+const WALL_TOP := 3.0
 const SOCKET_Z := -157.0
 const SHUTTER_Z := -161.0
 const DRONE_ZS := [-178.0, -190.0, -202.0]
@@ -82,7 +84,13 @@ var special_cool := 0.0
 var hover_left := 0.0
 var pulled: Array = []       # [pickup, from, time]
 var effects: Array = []      # [node, age, life, kind]
-var rotor: SkeletonModifier3D
+var debris: Array = []       # [node, velocity, spin, life]
+var wall := Node3D.new()
+var bricks: Array[Node3D] = []
+var wall_hits := 0
+var wall_ready := 0.0
+var slow_time := 0.0
+var tint := ColorRect.new()
 var special_label := Label.new()
 
 # ---------------------------------------------------------------- the path
@@ -119,21 +127,37 @@ func path_x(z: float) -> float: return center_x(z)
 func on_path(z: float) -> bool: return z < 18.0 and z > END_Z and not in_gap(z)
 
 func build_track():
+	# Pieces every 3 m, split exactly where the deck steps up, slopes or stops,
+	# so no piece bridges a step or leaves a lip to catch on.
+	var cuts: Array[float] = []
 	var z := 18.0
-	var step_len := 3.0
 	while z > END_Z:
-		var z1 := z - step_len
-		var mid := (z + z1)*0.5
+		cuts.append(z)
+		z -= 3.0
+	for k: float in [HIGH_FROM, HIGH_TO, RAMP_TO, GAP_1[0], GAP_1[1], BRIDGE_GAP[0], BRIDGE_GAP[1]]:
+		cuts.append(k)
+	for g in HIGH_GAPS:
+		cuts.append(g[0])
+		cuts.append(g[1])
+	cuts.append(END_Z)
+	cuts.sort()
+	cuts.reverse()
+	for i in range(cuts.size()-1):
+		var z0 := cuts[i]
+		var z1 := cuts[i+1]
+		if z0 - z1 < 0.05: continue
+		var mid := (z0 + z1)*0.5
 		if not in_gap(mid) and not (mid <= BRIDGE_GAP[0] and mid >= BRIDGE_GAP[1]):
-			piece(z, z1)
-		z = z1
+			piece(z0, z1)
 
 func piece(z0: float, z1: float):
 	# One short deck piece between two points on the path, turned to follow it.
-	var a := Vector3(center_x(z0), ground(z0), z0)
-	var b := Vector3(center_x(z1), ground(z1), z1)
+	# Heights come from just inside the piece, so a piece that starts at a step takes the new height.
+	var a := Vector3(center_x(z0), ground(z0 - 0.01), z0)
+	var b := Vector3(center_x(z1), ground(z1 + 0.01), z1)
 	var dir := (b - a)
-	var length := dir.length() + 0.35
+	var sloped := absf(a.y - b.y) > 0.01
+	var length := dir.length() + (0.05 if sloped else 0.35)
 	var forward := dir.normalized()
 	var basis := Basis.looking_at(forward, Vector3.UP)
 	var high := ground((z0+z1)*0.5) > HIGH - 0.01 and absf(ground(z0) - ground(z1)) < 0.01
@@ -197,7 +221,7 @@ func build_course():
 	birds([Vector3(center_x(-4)+2.6,0.25,-4.0), Vector3(center_x(-120)-2.6,0.25,-120.0), Vector3(center_x(-262)+2.6,HIGH+0.25,-262.0)])
 	cheer(Vector3(center_x(GATE_Z)-4.6, 0.0, GATE_Z-3.0), ["Penny","Nibbles","Porkchop"])
 	steam([Vector3(-9,4,-40), Vector3(10,5,-110), Vector3(-10,6,-200), Vector3(9,6,-280)], Color(0.85,0.85,1.0,0.3))
-	for part in [bridge, core, shutter, spring_pad] + drones + turbines + arcs:
+	for part in [bridge, core, shutter, spring_pad, wall] + drones + turbines + arcs:
 		live(part)
 	for r in rings: live(r[0])
 	for b in barrels: live(b[0])
@@ -228,15 +252,15 @@ func _ready():
 	special_label.add_theme_color_override("font_outline_color", Color("1c1530"))
 	special_label.add_theme_constant_override("outline_size", 8)
 	special_label.hide()
+	tint.color = Color(0.3, 0.5, 1.0, 0.28)
+	tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tint.hide()
+	layer.add_child(tint)
 
 func select_hero(i: int):
 	super.select_hero(i)
 	RunnerGear.strip(hero, i)
-	rotor = null
-	if i == 6:
-		var skeleton := hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		rotor = RotorSpin.new()
-		skeleton.add_child(rotor)
 	special_cool = 0.0
 
 func play_action():
@@ -280,6 +304,7 @@ func build_rings():
 	ring(GLITCH_RING, 2, "TAG IN:  GLITCH", Color("7a8cff"))
 	ring(OYNK_RING, 0, "TAG IN:  OYNK", City.MINT)
 	ring(NIBBLES_RING, 6, "TAG IN:  NIBBLES", Color("ff9f43"))
+	ring(PORKCHOP_RING, 1, "TAG IN:  PORKCHOP", Color("ff7a5a"))
 
 # ---------------------------------------------------------------- glitch
 
@@ -371,8 +396,9 @@ func build_core():
 	for i in range(3):
 		city.arrows(Vector3(center_x(CORE_Z+10.0-i*2.6), 0.06, CORE_Z+10.0-i*2.6), 0.0, City.MINT)
 	# The socket and the shutter behind it.
-	var socket := Chunky.place(world, Chunky.barrel(0.8,0.5,Color("3a4466"),Color("2d3350"),20), Vector3(center_x(SOCKET_Z), 2.6, SOCKET_Z), paint)
-	socket_light = orb(world, Vector3(center_x(SOCKET_Z), 3.2, SOCKET_Z), 0.3, City.RED, 2.0).material_override
+	# The socket sits on top of the shutter's frame, well above the pig and the camera.
+	var socket := Chunky.place(world, Chunky.barrel(0.8,0.5,Color("3a4466"),Color("2d3350"),20), Vector3(center_x(SHUTTER_Z), 5.25, SHUTTER_Z), paint)
+	socket_light = orb(world, Vector3(center_x(SHUTTER_Z)+1.6, 5.4, SHUTTER_Z), 0.3, City.RED, 2.0).material_override
 	world.add_child(shutter)
 	shutter.position = Vector3(center_x(SHUTTER_Z), 0.0, SHUTTER_Z)
 	for i in range(7):
@@ -457,7 +483,7 @@ func build_bonus():
 	Chunky.place(roof_body, Chunky.rounded(Vector3(2.6,0.9,length),0.2,Color("b8c8f0"),Color("6a7aa8")), Vector3.ZERO, paint)
 	for z: float in [ROOF[0]-2.0, ROOF[1]+2.0]:
 		Chunky.place(world, Chunky.rounded(Vector3(0.5,ROOF_Y,0.5),0.14,Color("2d3350"),Color("2d3350")), Vector3(lane_x(z,-1)-1.6, ROOF_Y*0.5-1.0, z), paint)
-	billboard(Vector3(lane_x(ROOF[1]+3.0, -1)-4.2, ROOF_Y+6.0, ROOF[1]+3.0), "WHEN PIGS FLY", "(power permitting)", Color("e8f4ff"), Color("ff4d8a"), CYAN)
+	billboard(Vector3(lane_x(ROOF[1], -1)-0.4, ROOF_Y+4.7, ROOF[1]-0.5), "WHEN PIGS FLY", "(power permitting)", Color("e8f4ff"), Color("ff4d8a"), CYAN)
 	place_wings(Vector3(lane_x(WINGS_Z, -1), 0.0, WINGS_Z))
 	city.hide_fuse(Vector3(lane_x(-250.0, -1)-0.4, ROOF_Y, -250.0))
 	# Energy along the flight up and over the roof.
@@ -467,11 +493,12 @@ func build_bonus():
 
 func build_obstacles():
 	# Crates to smash (or bounce on), low pipes to jump, rolling barrels.
-	var crate_spots := [[-10.0,-1],[-14.0,1],[-20.0,0],[-46.0,-1],[-46.0,1],[-133.0,-1],[-136.0,1],[-168.0,0],[-240.0,0],[-244.0,1],[-262.0,-1],[-281.0,0],[-284.0,1]]
+	var crate_spots := [[-10.0,-1],[-14.0,1],[-20.0,0],[-46.0,-1],[-46.0,1],[-133.0,-1],[-136.0,1],[-168.0,0],[-240.0,0],[-244.0,1],[-262.0,-1]]
 	for c in crate_spots:
 		crate(Vector3(lane_x(c[0], c[1]), ground(c[0]), c[0]), CYAN)
 	for z: float in [-28.0, -122.0, -212.0, -264.0, -288.0]:
 		pipe(z)
+	build_wall()
 	for spec in [[-1, -166.0], [1, -172.0], [0, -209.0], [-1, -277.0]]:
 		barrel(spec[0], spec[1])
 	# Energy in lanes to steer for.
@@ -492,7 +519,91 @@ func pipe(z: float):
 		stripe.rotation.z = PI/2
 	for s: int in [-1,1]:
 		Chunky.place(node, Chunky.rounded(Vector3(0.3,0.5,0.3),0.08,Color("3a4466"),Color("3a4466")), Vector3(s*2.9,0.25,0), paint)
-	pipes.append([z, y])
+	pipes.append([z, y, node])
+
+# Porkchop's brick wall across the catwalk: two smashes bring it down.
+func build_wall():
+	world.add_child(wall)
+	var y := ground(WALL_Z)
+	wall.position = Vector3(center_x(WALL_Z), y, WALL_Z)
+	var brick := Chunky.rounded(Vector3(0.72, 0.36, 0.5), 0.06, Color("c0603f"), Color("9a4a30"), Vector2.ZERO, 0.0, 0.0, 1)
+	var dark := Chunky.rounded(Vector3(0.72, 0.36, 0.5), 0.06, Color("a8523a"), Color("84402c"), Vector2.ZERO, 0.0, 0.0, 1)
+	for row in range(8):
+		var shift := 0.38 if row % 2 else 0.0
+		for col in range(8):
+			var x := -2.8 + col*0.76 + shift
+			if x > 2.9: continue
+			var b := Chunky.place(wall, brick if (row*3+col)%4 else dark, Vector3(x, 0.2 + row*0.38, 0), paint)
+			bricks.append(b)
+	for s: int in [-1, 1]:
+		Chunky.place(wall, Chunky.rounded(Vector3(0.5, 3.4, 0.7), 0.12, Color("5a4038"), Color("4a3028")), Vector3(s*3.15, 1.7, 0), paint)
+	city.signboard(world, Vector3(center_x(WALL_Z+3.0)+3.4, y+2.6, WALL_Z+3.0), "SMASH IT TWICE!", 34, Color("ff9a6a"))
+
+func wall_up() -> bool:
+	return wall_hits < 2
+
+func smash_wall():
+	wall_hits += 1
+	wall_ready = 0.35
+	cues.cue("smash")
+	cues.cue("crate")
+	if wall_hits == 1:
+		# First hit: cracks, and a few bricks knocked loose.
+		var k := 0
+		for b in bricks:
+			k += 1
+			if k % 4 == 0 and b.visible:
+				throw(b, Vector3(randf_range(-2.0, 2.0), randf_range(1.5, 4.0), randf_range(-5.0, -2.0)))
+		fx.fire(wall.global_position + Vector3(0, 1.4, 0.4), 20, 2.4, true)
+		tell("CRACK!   Once more!")
+	else:
+		# Second hit: the whole wall comes down in tumbling bricks and dust.
+		for b in bricks:
+			if b.visible and not b.has_meta("thrown"):
+				throw(b, Vector3(randf_range(-3.0, 3.0), randf_range(1.0, 5.0), randf_range(-9.0, -3.0)))
+		fx.fire(wall.global_position + Vector3(0, 1.2, 0.4), 30, 3.2, true)
+		dust(wall.global_position + Vector3(0, 0.6, 0))
+		tell("THE WALL'S DOWN!")
+		energy_tokens += 10
+
+func throw(node: Node3D, velocity: Vector3):
+	# Moves a piece out of the baked wall into free flight.
+	node.set_meta("thrown", true)
+	var at := node.global_transform
+	node.get_parent().remove_child(node)
+	world.add_child(node)
+	node.global_transform = at
+	debris.append([node, velocity, Vector3(randf_range(-8,8), randf_range(-8,8), randf_range(-8,8)), 1.6])
+
+func dust(at: Vector3):
+	var puff := CPUParticles3D.new()
+	add_child(puff)
+	puff.position = at
+	puff.one_shot = true
+	puff.explosiveness = 0.85
+	puff.amount = 28
+	puff.lifetime = 1.2
+	puff.direction = Vector3.UP
+	puff.spread = 80.0
+	puff.initial_velocity_min = 1.5
+	puff.initial_velocity_max = 3.5
+	puff.gravity = Vector3(0, 0.3, 0)
+	puff.scale_amount_min = 1.2
+	puff.scale_amount_max = 2.4
+	puff.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	puff.emission_box_extents = Vector3(2.8, 1.2, 0.3)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE*0.9
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = look.puff_texture()
+	m.albedo_color = Color(0.85, 0.7, 0.6, 0.55)
+	q.material = m
+	puff.mesh = q
+	puff.emitting = true
+	effects.append([puff, 0.0, 1.6, "dust"])
 
 func barrel(l: int, z: float):
 	var node := Node3D.new()
@@ -569,6 +680,10 @@ func travel(dt: float):
 	var vx := (nx - x)/maxf(dt, 0.0001)
 	hero.position.x = nx
 	hero.position.z -= pace*dt
+	# The brick wall holds the run until Porkchop has smashed it down.
+	if wall_up() and hero.position.z < WALL_Z + 0.9 and hero.position.z > WALL_Z - 0.6 and hero.position.y < ground(WALL_Z) + WALL_TOP:
+		hero.position.z = WALL_Z + 0.9
+		pace = 0.0
 	move_velocity = Vector3(vx, 0, -pace)
 	var yaw: float = atan2(vx*0.35 + (center_x(z-3.0)-center_x(z))*pace/3.0*0.6, -maxf(pace, 0.5))
 	var diff := angle_difference(hero.rotation.y, yaw)
@@ -590,6 +705,12 @@ func act():
 func after_action():
 	spin_left = 0.45
 	var pos := hero.position
+	# At the brick wall Porkchop's smash goes into the wall: two of them bring it down.
+	if selected == 1 and wall_up() and pos.z < WALL_Z + 2.8 and pos.z > WALL_Z - 0.5 and pos.y < ground(WALL_Z) + WALL_TOP:
+		if wall_ready <= 0.0:
+			smash_wall()
+			wave(pos + Vector3(0, 0.08, 0), Color("ff9a6a"), 3.6, 0.45, false)
+		return
 	if special_cool <= 0.0:
 		special(pos)
 		special_cool = COOLDOWN[selected]
@@ -625,8 +746,199 @@ func after_action():
 
 func special(pos: Vector3):
 	match selected:
+		0: rocket_kick(pos)
+		1: ground_smash(pos)
+		2: blink(pos)
+		3: spring_pad_drop(pos)
+		4: sound_blast(pos)
 		5: magnet(pos)
 		6: propeller(pos)
+		7: slow_down(pos)
+
+# The things a special can hit: crates, barrels and pipes still standing.
+func obstacles_near(pos: Vector3, ahead: float, half_width: float, behind := 0.8) -> Array:
+	var out := []
+	for c in crates:
+		var b: StaticBody3D = c
+		if b.visible and b.position.z < pos.z + behind and b.position.z > pos.z - ahead and absf(b.position.x - pos.x) < half_width and absf(b.position.y - pos.y) < 2.0:
+			out.append(b)
+	for br in barrels:
+		var n: Node3D = br[0]
+		if n.visible and n.position.z < pos.z + behind and n.position.z > pos.z - ahead and absf(n.position.x - pos.x) < half_width:
+			out.append(n)
+	for p in pipes:
+		var n: Node3D = p[2]
+		if n.visible and p[0] < pos.z + behind and p[0] > pos.z - ahead:
+			out.append(n)
+	return out
+
+func knock(n: Node3D, velocity: Vector3):
+	# Sends one obstacle flying off the path; it no longer gets in the way.
+	if n is StaticBody3D:
+		(n as StaticBody3D).collision_layer = 0
+	var ghost := n.duplicate() as Node3D
+	n.visible = false
+	world.add_child(ghost)
+	ghost.global_transform = n.global_transform
+	ghost.visible = true
+	debris.append([ghost, velocity, Vector3(randf_range(-9,9), randf_range(-9,9), randf_range(-9,9)), 1.4])
+	energy_tokens += 5
+	cues.cue("crate")
+
+func rocket_kick(pos: Vector3):
+	# Oynk: the nearest obstacle ahead in this lane goes flying, with a fiery trail.
+	var hit: Node3D = null
+	for n in obstacles_near(pos, 7.0, 1.1):
+		if hit == null or n.position.z > hit.position.z: hit = n
+	var ball := orb(self, pos + Vector3(0, 0.7, -0.8), 0.32, Color("ff9a3c"), 3.0)
+	debris.append([ball, Vector3(0, 1.5, -26.0), Vector3.ZERO, 0.5])
+	trail(ball, Color("ff9a3c"))
+	if hit:
+		knock(hit, Vector3(randf_range(-3, 3), 9.0, -18.0))
+		tell("ROCKET KICK!")
+	else:
+		tell("ROCKET KICK!")
+	fx.fire(pos + Vector3(0, 0.6, -0.8), 18, 2.2, true)
+
+func ground_smash(pos: Vector3):
+	# Porkchop: a shockwave round his feet shatters everything close by.
+	# At the brick wall it takes two smashes to bring it down.
+	var n_hit := 0
+	for n in obstacles_near(pos, 4.5, 4.0, 2.5):
+		var away: Vector3 = (n.position - pos)
+		away.y = 0
+		knock(n, away.normalized()*7.0 + Vector3(0, 7.0, -4.0))
+		n_hit += 1
+	wave(pos + Vector3(0, 0.08, 0), Color("ff9a6a"), 3.6, 0.45, false)
+	fx.fire(pos, 24, 2.6, true)
+	tell("GROUND SMASH!" if n_hit == 0 else "GROUND SMASH!   %d smashed" % n_hit)
+
+func blink(pos: Vector3):
+	# Glitch: a blink 5 m ahead, through whatever is in the way, in a burst of pixels.
+	pixels(pos + Vector3(0, 0.9, 0))
+	var to := pos + Vector3(0, 0, -5.0)
+	to.x = lane_x(to.z, lane)
+	to.y = maxf(pos.y, ground(to.z))
+	walker.position = to
+	hero.position = to
+	hero.reset_physics_interpolation()
+	invincible = maxf(invincible, 0.45)
+	pixels(to + Vector3(0, 0.9, 0))
+	tell("PIXEL BLINK!")
+
+func spring_pad_drop(pos: Vector3):
+	# Penny: throws down a spring pad and takes a giant leap off it.
+	var pad := Node3D.new()
+	world.add_child(pad)
+	pad.position = Vector3(pos.x, ground(pos.z) + 0.02, pos.z - 0.4)
+	Chunky.place(pad, Chunky.rounded(Vector3(1.3, 0.22, 1.3), 0.1, Color("ffd166"), Color("e0a83a")), Vector3(0, 0.11, 0), paint)
+	for k in range(3):
+		Chunky.place(pad, Chunky.barrel(0.16, 0.08, Color("3a4466"), Color("3a4466"), 10), Vector3(-0.4 + k*0.4, 0.26, 0), paint)
+	effects.append([pad, 0.0, 1.6, "pad"])
+	walker.velocity.y = 12.0
+	jumping = true
+	on_ground = false
+	cues.cue("spring")
+	fx.fire(pos, 14, 1.8, true)
+	tell("SPRING PAD!")
+
+func sound_blast(pos: Vector3):
+	# Snort: a sound blast rolls up the path and clears it, drones included.
+	var n_hit := 0
+	for n in obstacles_near(pos, 11.0, 4.0):
+		knock(n, Vector3(randf_range(-4, 4), 6.0, -14.0))
+		n_hit += 1
+	for i in range(drones.size()):
+		if DRONE_ZS[i] < pos.z and DRONE_ZS[i] > pos.z - 12.0:
+			var d := drones[i]
+			d.set_meta("blasted", clock)
+	for k in range(3):
+		wave(pos + Vector3(0, 1.0, -1.0), [Color("ff7ad9"), Color("c48cff"), Color("54efcc")][k], 6.0, 0.6, true, k*0.08)
+	fx.fire(pos + Vector3(0, 1.0, -1.0), 20, 2.4, true)
+	cues.cue("drum_push")
+	tell("SOUND BLAST!" if n_hit == 0 else "SOUND BLAST!   %d cleared" % n_hit)
+
+func slow_down(pos: Vector3):
+	# Grumble: time slows to half for a moment, so everything is easy to read.
+	slow_time = 2.0
+	Engine.time_scale = 0.5
+	for k in range(3):
+		wave(pos + Vector3(0, 1.2, 0), Color("9fd0ff"), 5.0, 0.9, true, k*0.25)
+	cues.cue("rewind")
+	fx.fire(pos + Vector3(0, 1.0, 0), 18, 2.0, true)
+	tell("SLOW TIME!")
+
+func wave(at: Vector3, color: Color, reach: float, life: float, forward: bool, delay := 0.0):
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.82
+	torus.outer_radius = 1.0
+	torus.rings = 28
+	torus.ring_segments = 6
+	var w := MeshInstance3D.new()
+	w.mesh = torus
+	var m := soft(color, 2.4)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	w.material_override = m
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if forward: w.rotation.x = PI/2
+	add_child(w)
+	w.position = at
+	w.set_meta("origin", at)
+	w.set_meta("reach", reach)
+	effects.append([w, -delay, life, "blast" if forward else "ring"])
+
+func pixels(at: Vector3):
+	var burst := CPUParticles3D.new()
+	add_child(burst)
+	burst.position = at
+	burst.one_shot = true
+	burst.explosiveness = 1.0
+	burst.amount = 40
+	burst.lifetime = 0.55
+	burst.spread = 180.0
+	burst.initial_velocity_min = 2.0
+	burst.initial_velocity_max = 5.0
+	burst.gravity = Vector3.ZERO
+	burst.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	burst.emission_sphere_radius = 0.5
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE*0.12
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	cube.material = m
+	burst.mesh = cube
+	var g := Gradient.new()
+	g.set_color(0, Color("48f3d2"))
+	g.add_point(0.5, Color("7a8cff"))
+	g.set_color(1, Color("ff4fa3"))
+	burst.color_initial_ramp = g
+	burst.emitting = true
+	effects.append([burst, 0.0, 0.8, "pixels"])
+
+func trail(node: Node3D, color: Color):
+	var sparks := CPUParticles3D.new()
+	node.add_child(sparks)
+	sparks.amount = 24
+	sparks.lifetime = 0.35
+	sparks.local_coords = false
+	sparks.spread = 30.0
+	sparks.direction = Vector3(0, 0, 1)
+	sparks.initial_velocity_min = 1.0
+	sparks.initial_velocity_max = 2.5
+	sparks.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE*0.35
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_texture = look.puff_texture()
+	m.albedo_color = color
+	q.material = m
+	sparks.mesh = q
 
 func magnet(pos: Vector3):
 	# Truffle: every energy pickup nearby flies in.
@@ -696,12 +1008,15 @@ func propeller(pos: Vector3):
 
 func tick_specials(dt: float):
 	special_cool = maxf(0.0, special_cool - dt)
+	wall_ready = maxf(0.0, wall_ready - dt)
+	if slow_time > 0.0:
+		slow_time = maxf(0.0, slow_time - dt)
+		if slow_time == 0.0: Engine.time_scale = 1.0
 	if hover_left > 0.0:
 		hover_left = maxf(0.0, hover_left - dt)
 		# Float on the spinning hat: most of gravity is cancelled for a moment.
 		walker.velocity.y += 13.0*dt
-	if rotor:
-		rotor.speed = lerpf(rotor.speed, 6.0 if hover_left > 0.0 else 0.6, 1.0-exp(-8.0*dt))
+	if rotor and hover_left > 0.0: rotor.boost = 0.2
 	for q in pulled:
 		q[2] += dt
 	var keep := []
@@ -742,9 +1057,9 @@ func tick_course(dt: float):
 	if kicked > 0.0 and kicked < 1.0:
 		kicked = minf(1.0, kicked + dt/0.7)
 		var from := Vector3(center_x(CORE_Z), 0.5, CORE_Z)
-		var to := Vector3(center_x(SOCKET_Z), 3.2, SOCKET_Z)
+		var to := Vector3(center_x(SHUTTER_Z), 6.0, SHUTTER_Z)
 		var p := from.lerp(to, kicked)
-		p.y += sin(PI*kicked)*2.2
+		p.y += sin(PI*kicked)*3.0
 		core.position = p
 		if kicked >= 1.0:
 			step = maxi(step, 2)
@@ -787,15 +1102,15 @@ func after_move():
 					slow_left = 0.5
 					tell("Bonk!   Smash crates with Space or swipe down")
 	for p in pipes:
-		if absf(pos.z - p[0]) < 0.45 and pos.y < p[1] + 0.5:
+		if (p[2] as Node3D).visible and absf(pos.z - p[0]) < 0.45 and pos.y < p[1] + 0.5 and invincible <= 0.0:
 			die("Tripped on a pipe. Jump it!")
 			return
-	if spark_hit(pos):
+	if spark_hit(pos) and invincible <= 0.0:
 		die("Zapped by the live floor")
 		return
 	for b in barrels:
 		var node: Node3D = b[0]
-		if node.visible and absf(pos.z - node.position.z) < 0.8 and absf(pos.x - node.position.x) < 0.9 and pos.y < node.position.y + 0.35:
+		if node.visible and invincible <= 0.0 and absf(pos.z - node.position.z) < 0.8 and absf(pos.x - node.position.x) < 0.9 and pos.y < node.position.y + 0.35:
 			if spin_left > 0.0:
 				node.visible = false
 				energy_tokens += 5
@@ -806,7 +1121,8 @@ func after_move():
 				return
 	for i in range(drones.size()):
 		var z: float = DRONE_ZS[i]
-		if absf(pos.z - z) < 0.8 and absf(pos.x - lane_x(z, drone_lane(i))) < LANE*0.5 and pos.y < 2.4:
+		var blasted: bool = drones[i].has_meta("blasted") and clock - float(drones[i].get_meta("blasted")) < 2.5
+		if not blasted and absf(pos.z - z) < 0.8 and absf(pos.x - lane_x(z, drone_lane(i))) < LANE*0.5 and pos.y < 2.4 and invincible <= 0.0:
 			die("Spotted by the drone")
 			return
 	if absf(pos.z - SHUTTER_Z) < 0.5 and shutter_open < 0.7 and pos.y < 3.0:
@@ -831,8 +1147,14 @@ func after_move():
 		if checkpoint.z > cp and pos.z < cp and on_ground:
 			save_at(Vector3(lane_x(cp, 0), ground(cp), cp))
 
+func _exit_tree():
+	Engine.time_scale = 1.0
+	super._exit_tree()
+
 func recover_course():
 	super.recover_course()
+	slow_time = 0.0
+	Engine.time_scale = 1.0
 	lane = 0
 	hold_left = 0.7
 	slow_left = 0.0
@@ -853,6 +1175,8 @@ func recover_course():
 		var body: StaticBody3D = c
 		if body.position.z < checkpoint.z and not body.visible:
 			body.visible = true
+	if checkpoint.z > WALL_Z and wall_hits < 2:
+		wall_hits = 0
 	# Pigs tagged after the checkpoint hand back to the one tagged before it.
 	var who := 5
 	for r in rings:
@@ -875,6 +1199,7 @@ func hint() -> String:
 	if z > OYNK_RING: return "Smash crates with Space or swipe down."
 	if z > CORE_Z - 1.0 and kicked == 0.0: return "Middle lane, then kick the core!  Space or swipe down."
 	if z > SPRING_Z: return "The drones watch one lane each. Go where the light isn't."
+	if z > WALL_Z - 1.0 and wall_up() and z < PORKCHOP_RING: return "Smash the wall twice!  Space or swipe down." if selected == 1 else "Only Porkchop (2) can smash the wall."
 	if z > HIGH_TO: return "High catwalk. Jump the gaps and smash through."
 	return "Down into the exit yard!"
 
@@ -882,10 +1207,13 @@ func frame(dt: float, snap: bool):
 	var pos := hero.position
 	var flying := fly_left > 0.0
 	var floor_y := maxf(pos.y, ground(pos.z)) if not flying else pos.y
+	# Up in the air or on the billboard roof, look out ahead rather than down.
+	var aloft := flying or pos.y > ground(pos.z) + 2.0
 	var behind := pos.z + 5.8
-	var ahead := pos.z - 9.0
-	var dest := Vector3(lerpf(center_x(behind), pos.x, 0.55), floor_y*0.8 + pos.y*0.2 + (3.6 if flying else 3.0), behind)
-	var look_at := Vector3(lerpf(center_x(ahead), pos.x, 0.4), ground(ahead)*0.6 + floor_y*0.4 + 0.8, ahead)
+	var ahead := pos.z - (12.0 if aloft else 9.0)
+	var dest := Vector3(lerpf(center_x(behind), pos.x, 0.55), floor_y*0.8 + pos.y*0.2 + (2.6 if aloft else 3.0), behind)
+	var look_y := floor_y + 0.9 if aloft else ground(ahead)*0.6 + floor_y*0.4 + 0.8
+	var look_at := Vector3(lerpf(center_x(ahead), pos.x, 0.4 if not aloft else 0.7), look_y, ahead)
 	if snap:
 		camera_goal = dest
 		camera_lead = look_at
@@ -894,7 +1222,10 @@ func frame(dt: float, snap: bool):
 		camera_lead = camera_lead.lerp(look_at, 1.0-exp(-8.0*dt))
 	camera.position = camera_goal
 	camera.look_at(camera_lead)
-	camera.far = 140.0
+	camera.far = 160.0
+	# Keep the far skyline, moon and clouds ahead however far the pig has run.
+	# They were laid out for a short level, so they move 90 m closer as well.
+	for part in look.sky_parts: part.position.z = camera.position.z + 90.0
 	if not snap: camera.fov = lerpf(camera.fov, 66.0 + 4.0*clampf(pace/RUN_SPEED, 0.0, 1.0), 1.0-exp(-3.0*dt))
 
 func _process(delta):
@@ -953,7 +1284,34 @@ func _process(delta):
 			(node as MeshInstance3D).material_override.albedo_color.a = 1.0 - k
 		elif e[3] == "swirl":
 			node.position = hero.position + Vector3(0, 0.1, 0)
+		elif (e[3] == "ring" or e[3] == "blast") and age > 0.0:
+			var k: float = age/e[2]
+			var reach: float = node.get_meta("reach")
+			node.scale = Vector3.ONE*(0.4 + k*reach)
+			if e[3] == "blast":
+				node.position = (node.get_meta("origin") as Vector3) + Vector3(0, 0, -k*reach*1.6)
+			(node as MeshInstance3D).material_override.albedo_color.a = 1.0 - k
+		elif e[3] == "pad":
+			node.scale.y = 1.0 - 0.6*maxf(0.0, 1.0 - age*5.0)
 	effects = keep
+	var flying := []
+	for d in debris:
+		var n: Node3D = d[0]
+		d[3] -= delta
+		if d[3] <= 0.0 or not is_instance_valid(n):
+			if is_instance_valid(n): n.queue_free()
+			continue
+		d[1].y -= 20.0*delta
+		n.position += d[1]*delta
+		n.rotation += d[2]*delta
+		flying.append(d)
+	debris = flying
+	for i in range(drones.size()):
+		var dr := drones[i]
+		if dr.has_meta("blasted") and clock - float(dr.get_meta("blasted")) < 2.5:
+			dr.position.y = lerpf(dr.position.y, 9.0, 1.0-exp(-4.0*delta))
+			dr.rotation.z += delta*8.0
+	tint.visible = slow_time > 0.0
 	var ready := special_cool <= 0.0
 	var move: String = SPECIALS[selected] if selected in BUILT else "SMASH"
 	special_label.text = ("%s  %s" % [move, "READY" if ready else "..."]) + "\nSPACE  /  SWIPE DOWN"
@@ -1026,7 +1384,10 @@ func shot_spots() -> Array:
 		["sparks", Vector3(center_x(-88.0),0,-88.0), 0.0, false, 1, 2],
 		["core", Vector3(center_x(-132.0),0,-132.0), 0.0, false, 1, 0],
 		["drones", Vector3(center_x(-170.0),0,-170.0), 0.3, false, 2, 0],
-		["flight", Vector3(lane_x(-222.0,-1),5.6,-222.0), 0.0, true, 2, 0],
+		["flight", Vector3(lane_x(-222.0,-1),5.6,-222.0), 0.0, true, 2, 6],
+		["flight-2", Vector3(lane_x(-232.0,-1),8.0,-232.0), 0.0, true, 2, 6],
+		["roof", Vector3(lane_x(-244.0,-1)-0.4,ROOF_Y,-244.0), 0.0, true, 2, 6],
+		["socket", Vector3(center_x(-150.0),0,-150.0), 0.0, false, 2, 0],
 		["catwalk", Vector3(center_x(-238.0),HIGH,-238.0), 0.0, false, 3, 0],
 		["finish", Vector3(center_x(-306.0),0,-306.0), 0.0, false, 3, 0],
 	]
@@ -1040,6 +1401,6 @@ func shot_state(n: int):
 		kicked = 1.0
 		shutter_open = 1.0
 		shutter.position.y = 4.6
-		core.position = Vector3(center_x(SOCKET_Z), 3.2, SOCKET_Z)
+		core.position = Vector3(center_x(SHUTTER_Z), 6.0, SHUTTER_Z)
 	lane = 0
 

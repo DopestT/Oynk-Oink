@@ -1,4 +1,28 @@
 extends "res://three/course.gd"
+const RotorSpin = preload("res://three/rotor_spin.gd")
+var rotor: SkeletonModifier3D
+
+func select_hero(i: int):
+	super.select_hero(i)
+	rotor = RotorSpin.attach(hero, i)
+
+func play_action():
+	# Nibbles' tunnel dive has no tunnel here, so his propeller hat lifts him instead.
+	if selected == 6 and level_started and not level_finished and respawn_delay <= 0:
+		if anim.has_animation("Celebrate"):
+			anim.speed_scale = 1.6
+			anim.play("Celebrate", 0.08)
+			action_time = 0.6
+		if on_ground or walker.velocity.y < 2.0:
+			walker.velocity.y = maxf(walker.velocity.y, 7.0)
+			jumping = true
+			on_ground = false
+		if rotor: rotor.boost = 0.9
+		cues.cue("flap")
+		fx.fire(hero.position, 10, 1.4)
+		after_action()
+		return
+	super.play_action()
 # Morning Rush, rebuilt as a run into the screen: a rooftop path that bends,
 # climbs and drops between chunky crooked buildings, seen from a low camera
 # close behind the pig. Truffle's magnet still opens the way, a tram still

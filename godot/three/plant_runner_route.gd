@@ -39,7 +39,7 @@ func plan() -> Array:
 	else:
 		steps += [[-203.0, "lane", 1], [-210.2, "jump"], [-232.0, "lane", -1], [-250.4, "jump"],
 			[-257.5, "lane", 0], [-262.0, "jump"], [-268.4, "jump"]]
-	steps += [[-278.4, "act"], [-286.2, "jump"]]
+	steps += [[-281.6, "wall"], [-286.2, "jump"]]
 	return steps
 
 func run():
@@ -74,6 +74,15 @@ func run():
 		i += 1
 		match s[1]:
 			"act": await press(KEY_SPACE)
+			"wall":
+				# Porkchop smashes the brick wall twice; the run waits at it.
+				expect(p.selected == 1, "Porkchop tagged in for the wall")
+				await press(KEY_SPACE)
+				expect(p.wall_hits == 1 and p.wall_up(), "one smash only cracks the wall")
+				await wait_for(func(): return p.wall_ready <= 0.0, 1.0)
+				await linger(0.1)
+				await press(KEY_SPACE)
+				expect(not p.wall_up(), "the second smash brings it down")
 			"jump": await press(KEY_J)
 			"lane": await to_lane(s[2])
 			"fly":

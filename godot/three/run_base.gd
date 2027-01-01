@@ -7,6 +7,7 @@ extends "res://three/course.gd"
 # keeps its own copy of this code so its layout stays exactly as shown.
 const Chunky = preload("res://three/chunky.gd")
 const Wings = preload("res://three/wings.gd")
+const RotorSpin = preload("res://three/rotor_spin.gd")
 
 var world := Node3D.new()
 var paint := Chunky.painted()
@@ -29,6 +30,7 @@ var look
 var clock := 0.0
 var surface_kind := "wood"
 var power_sound := ""
+var rotor: SkeletonModifier3D
 
 # Path segments: [z_start, z_end, y_start, y_end, width, x]. Gaps are where none cover.
 var segs: Array = []
@@ -502,6 +504,31 @@ func request_jump():
 
 func after_action():
 	smash_crates()
+
+func select_hero(i: int):
+	super.select_hero(i)
+	rotor = RotorSpin.attach(hero, i)
+
+func play_action():
+	# Nibbles' tunnel dive has no tunnel here, so his propeller hat lifts him instead.
+	if selected == 6 and level_started and not level_finished and respawn_delay <= 0 and not has_method("special"):
+		propeller_hop()
+		after_action()
+		return
+	super.play_action()
+
+func propeller_hop():
+	if anim.has_animation("Celebrate"):
+		anim.speed_scale = 1.6
+		anim.play("Celebrate", 0.08)
+		action_time = 0.6
+	if on_ground or walker.velocity.y < 2.0:
+		walker.velocity.y = maxf(walker.velocity.y, 7.0)
+		jumping = true
+		on_ground = false
+	if rotor: rotor.boost = 0.9
+	cues.cue("flap")
+	fx.fire(hero.position, 10, 1.4)
 
 func recover_course():
 	fly_left = 0.0
