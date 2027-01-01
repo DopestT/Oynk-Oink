@@ -56,7 +56,7 @@ const THEMES := {
 		"sun": Color("c4b8ff"), "sun_energy": 0.8, "sun_angle": Vector3(-46,-24,0), "disk": 2.5,
 		"fill": Color("ff7ad9"), "fill_energy": 0.35, "rim": Color("54efcc"), "rim_energy": 0.6,
 		"ambient": Color("c9a8ff"), "ambient_energy": 0.42, "fog": Color("3d1d5e"), "fog_density": 0.01,
-		"exposure": 1.02, "saturation": 1.2, "contrast": 1.1, "glow": 1.0, "stars": 300},
+		"exposure": 1.0, "saturation": 1.2, "contrast": 1.1, "glow": 0.75, "stars": 300},
 	"festival": {
 		"top": Color("120a30"), "horizon": Color("7b2b8f"), "ground": Color("12081f"), "curve": 0.15,
 		"sun": Color("bdb4ff"), "sun_energy": 0.55, "sun_angle": Vector3(-56,-28,0), "disk": 2.5,
