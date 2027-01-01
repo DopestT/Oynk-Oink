@@ -220,6 +220,97 @@ func fly_to_billboard():
 	await move_to(0, 0.6)
 	expect(await wait_for(func(): return p.step == 3, 3.0), "down on the roofs")
 
+func load_scene(path: String):
+	p = load(path).instantiate()
+	root.add_child(p)
+	current_scene = p
+	for i in range(8): await process_frame
+
+# Wings flight for the rebuilt levels: flap toward (x, z) until standing
+# on a roof higher than floor_y.
+func fly_to(x: float, z: float, floor_y: float, top_y: float):
+	Input.action_press("ui_up")
+	var side := "ui_left" if x < p.hero.position.x else "ui_right"
+	Input.action_press(side)
+	await tap(KEY_J)
+	for i in range(30):
+		await linger(0.2)
+		if p.hero.position.y < top_y: await tap(KEY_J)
+		if absf(p.hero.position.x - x) < 0.5: Input.action_release(side)
+		if p.hero.position.z < z: Input.action_release("ui_up")
+		if p.on_ground and p.hero.position.y > floor_y: break
+	Input.action_release("ui_up")
+	Input.action_release(side)
+	expect(await wait_for(func(): return p.on_ground and p.hero.position.y > floor_y, 2.0), "landed on the billboard roof")
+
+func plant_run():
+	# The rebuilt Power Plant, level 1 of the tour.
+	await shot("plant-run-title")
+	await tap(KEY_ENTER)
+	expect(p.level_started, "plant run started")
+	expect(p.selected == 2, "Glitch leads")
+	await move_to(2, 4.6)
+	await leap_to(1.0)
+	expect(p.on_ground and p.hero.position.z < 1.8 and p.hero.position.y > -0.2, "first gap")
+	await move_to(0, 0.6)
+	await move_to(2, -14.0)
+	expect(p.hero.position.y > 1.3, "ramp up to the generator deck")
+	await move_to(0, -1.9)
+	await move_to(2, -16.8)
+	await tap(KEY_SPACE)
+	expect(await wait_for(func(): return p.step == 1, 3.0), "generator restarted")
+	if failures: return
+	await linger(0.8)
+	await move_to(0, 0.6)
+	await move_to(2, -30.6)
+	expect(p.hero.position.y > 1.3, "over the new bridge")
+	await tap(KEY_1)
+	await linger(0.3)
+	await tap(KEY_SPACE)
+	expect(await wait_for(func(): return p.step == 2, 3.0), "core in its socket")
+	if failures: return
+	await linger(0.6)
+	await move_to(2, -46.6)
+	await wait_for(func(): var t: float = fmod(p.spark_clock, 3.6); return t > 3.5 or t < 0.1, 5.0)
+	await move_to(2, -53.0)
+	expect(p.damage_count == 0, "crossed the spark floor")
+	if bonus:
+		await move_to(2, -63.0)
+		await move_to(0, -1.6)
+		expect(p.fly_left > 0, "wings on")
+		await fly_to(-3.6, -77.4, 6.0, 7.8)
+		if failures: return
+		await move_to(2, -80.0)
+		await move_to(0, -4.0)
+		expect(p.secret_found, "fuse")
+		await move_to(2, -81.6)
+		await move_to(0, 0.6)
+		expect(await wait_for(func(): return p.step == 3, 3.0), "down on the high catwalk")
+	else:
+		await move_to(2, -67.0)
+		Input.action_press("ui_up")
+		await tap(KEY_J)
+		var up: bool = await wait_for(func(): return p.step == 3, 3.0)
+		Input.action_release("ui_up")
+		expect(up, "spring to the high catwalk")
+	if failures: return
+	await move_to(0, 0.6)
+	if p.hero.position.z > -77.0:
+		await move_to(2, -76.6)
+		# Go just as the drone swings out to one end of its track.
+		await wait_for(func(): var a: float = fmod(1.6*p.clock, TAU); return a > 0.75 and a < 0.95, 5.0)
+		await move_to(2, -81.5)
+		expect(p.damage_count == 0, "past the drone")
+	await move_to(2, -85.6)
+	await leap_to(-88.9)
+	expect(p.on_ground and p.hero.position.y > 3.0, "catwalk gap")
+	await move_to(2, -103.0)
+	Input.action_press("ui_up")
+	await wait_for(func(): return p.level_finished, 3.0)
+	Input.action_release("ui_up")
+	expect(p.level_finished and p.damage_count == 0, "exit yard reached")
+	if bonus: expect(p.secret_found, "fuse from the billboard gantry")
+
 func run():
 	var args := OS.get_cmdline_user_args()
 	var full := not ("--rush" in args or "--alley" in args or "--festival" in args or "--classic-rush" in args)

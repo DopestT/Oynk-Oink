@@ -39,6 +39,24 @@ const THEMES := {
 		"fill": Color("7fa8ff"), "fill_energy": 0.22, "rim": Color("fff0d8"), "rim_energy": 0.5,
 		"ambient": Color("a9c2ff"), "ambient_energy": 0.3, "fog": Color("9fc0f2"), "fog_density": 0.0075,
 		"exposure": 0.82, "saturation": 1.28, "contrast": 1.12, "glow": 0.45, "stars": 0},
+	"run_plant": {
+		"top": Color("0a1030"), "horizon": Color("5a3a80"), "ground": Color("0d0a1c"), "curve": 0.12,
+		"sun": Color("c8d4ff"), "sun_energy": 0.85, "sun_angle": Vector3(-40,-30,0), "disk": 2.0,
+		"fill": Color("ff9a5a"), "fill_energy": 0.25, "rim": Color("8ff0ff"), "rim_energy": 0.6,
+		"ambient": Color("8fa4ff"), "ambient_energy": 0.42, "fog": Color("2e2656"), "fog_density": 0.009,
+		"exposure": 1.0, "saturation": 1.2, "contrast": 1.1, "glow": 0.9, "stars": 380},
+	"run_alley": {
+		"top": Color("2a1d5e"), "horizon": Color("ff8f6e"), "ground": Color("1c1030"), "curve": 0.16,
+		"sun": Color("ffab7e"), "sun_energy": 1.05, "sun_angle": Vector3(-24,-34,0), "disk": 6.0,
+		"fill": Color("7a6bff"), "fill_energy": 0.3, "rim": Color("6ff3e0"), "rim_energy": 0.6,
+		"ambient": Color("c9a8f2"), "ambient_energy": 0.38, "fog": Color("7a4a86"), "fog_density": 0.009,
+		"exposure": 0.95, "saturation": 1.2, "contrast": 1.1, "glow": 0.9, "stars": 120},
+	"run_festival": {
+		"top": Color("120a30"), "horizon": Color("8b2f9a"), "ground": Color("12081f"), "curve": 0.15,
+		"sun": Color("c4b8ff"), "sun_energy": 0.8, "sun_angle": Vector3(-46,-24,0), "disk": 2.5,
+		"fill": Color("ff7ad9"), "fill_energy": 0.35, "rim": Color("54efcc"), "rim_energy": 0.6,
+		"ambient": Color("c9a8ff"), "ambient_energy": 0.42, "fog": Color("3d1d5e"), "fog_density": 0.01,
+		"exposure": 1.02, "saturation": 1.2, "contrast": 1.1, "glow": 1.0, "stars": 300},
 	"festival": {
 		"top": Color("120a30"), "horizon": Color("7b2b8f"), "ground": Color("12081f"), "curve": 0.15,
 		"sun": Color("bdb4ff"), "sun_energy": 0.55, "sun_angle": Vector3(-56,-28,0), "disk": 2.5,
@@ -124,7 +142,7 @@ func light_and_sky():
 			sun.shadow_blur = 1.4
 			sun.shadow_opacity = 0.82
 			sun.directional_shadow_max_distance = 38
-			if theme == "run":
+			if theme.begins_with("run"):
 				# The run's long view would draw every caster four times; two
 				# shadow splits close to the pig look the same and cost half.
 				sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -443,7 +461,7 @@ func horizon():
 	band_mat.albedo_color = Color(glow.r, glow.g, glow.b, 0.22 if night else 0.12)
 	Art.shape(self, band, Vector3(0,4,-96+far_z), Color.WHITE).material_override = band_mat
 	var halo_at := Vector3(-30,34,-95) if night else Vector3(8,9,-29)
-	if theme == "run": halo_at = Vector3(-30,38,-230)
+	if theme.begins_with("run"): halo_at = Vector3(-30,38,-230)
 	if night:
 		var moon := Art.oval(self, halo_at, Vector3.ONE*3.2, Color("fff1d6"), 0.0, 2.2)
 		moon.material_override.disable_fog = true
@@ -499,11 +517,15 @@ func far_skyline(body: Color, windows: Color, depth: float, lit: float):
 
 func dress_city():
 	var city: Node3D = level.get("city")
-	if theme == "run":
-		# The run builds its own world; only the sky, far layers and light pass here.
+	if theme.begins_with("run"):
+		# The runs build their own world; only the sky, far layers and light pass here.
 		far_z = -150.0
+		stars(cfg.stars)
 		horizon()
-		clouds(Color("fffaf2"), 12, 26, -150)
+		if theme == "run": clouds(Color("fffaf2"), 12, 26, -150)
+		elif theme == "run_alley": clouds(Color("ff9e8c"), 8, 28, -150)
+		else: clouds(Color("3c3466"), 6, 30, -150)
+		if theme == "run_festival": fireworks()
 		glow_up(level, false)
 		accents(city)
 		return
@@ -1245,7 +1267,9 @@ func _process(dt: float):
 			rocket_clock = 1.3 + 0.9*absf(sin(clock*1.7))
 			var r := rockets[rocket_next % rockets.size()]
 			rocket_next += 1
-			r.position = Vector3(sin(clock*2.3)*18.0, 21.0 + 4.0*absf(cos(clock*1.1)), -30.0 - 6.0*absf(sin(clock*0.7)))
+			var ahead := 0.0
+			if theme.begins_with("run") and is_instance_valid(level.get("hero")): ahead = level.hero.position.z - 14.0
+			r.position = Vector3(sin(clock*2.3)*18.0, 21.0 + 4.0*absf(cos(clock*1.1)), ahead - 30.0 - 6.0*absf(sin(clock*0.7)))
 			r.restart()
 	for b in bobbers:
 		var ph: float = b.get_meta("phase")

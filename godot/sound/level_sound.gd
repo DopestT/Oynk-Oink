@@ -112,6 +112,7 @@ func tick(dt: float):
 	hear_pig(dt)
 	hear_ball(dt)
 	if plant: hear_plant(dt)
+	elif "sound_patrols" in level or level.has_method("sound_patrols"): hear_rebuilt(dt)
 	elif number == 2: hear_alley(dt)
 	elif "fly_left" in level: hear_run(dt)
 	elif number == 3: hear_rush(dt)
@@ -170,6 +171,7 @@ func hear_feet(speed: float, grounded: bool):
 
 func surface() -> String:
 	if plant: return "metal" if level.elevator_riding or level.riding or level.hero.position.y > 0.3 else "deck"
+	if "surface_kind" in level: return level.surface_kind
 	# The rebuilt Morning Rush runs over planks from start to finish.
 	if "fly_left" in level: return "wood"
 	if number == 3 and level.riding: return "metal"
@@ -271,6 +273,23 @@ func hear_run(dt: float):
 	if second != was("second",second) and from.z < -70.0:
 		play("tick" if second%2 else "tock",clampf((-from.z-100.0)*0.4,-12.0,0.0),0.0,Vector3(0.6,from.y,level.GATE.z-6.0))
 
+# The rebuilt Power Plant, Service Alley and Festival Square (run_base.gd).
+# Each lists its moving hazards in sound_patrols(): [node, hum, toot].
+func hear_rebuilt(dt: float):
+	if level.fly_left > 0.0:
+		if rises("tiring",level.fly_left < 1.6): play("wings_low")
+	elif world.get("flying",false):
+		world.tiring = false
+		if level.respawn_delay <= 0.0: play("wings_out")
+	world.flying = level.fly_left > 0.0
+	for p in level.sound_patrols():
+		patrol(p[0],p[1],p[2],dt)
+	for b in level.flock:
+		if rises("bird%d" % b.get_instance_id(),b.get_meta("flying",0.0) > 0.0): play("birds",-far(b.position,3.0),0.0,b.position)
+	if "hot" in level:
+		var vent: Vector3 = level.get("hazard_at") if "hazard_at" in level else level.hero.position
+		if rises("hot",level.hot): play("steam" if number == 2 else "grid_on",-far(vent,4.0),0.0,vent)
+
 func hear_festival(dt: float):
 	var rolling := -1
 	for i in range(level.sliding.size()):
@@ -323,7 +342,8 @@ func cue(key: String):
 			play("wings" if not fuse and "fly_left" in level and level.fly_left > 0.0 else "bonus")
 		"hit": ouch()
 		"power":
-			if plant: play("generator")
+			if "power_sound" in level and level.power_sound != "": play(level.power_sound)
+			elif plant: play("generator")
 			elif number == 2: play("shutters")
 			elif number == 3: play("magnet" if level.step == 0 else "tram_bell")
 			else: play("drum_push")
