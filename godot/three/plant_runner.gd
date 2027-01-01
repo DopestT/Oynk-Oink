@@ -315,7 +315,7 @@ func build_bridge():
 	for l: int in [-1, 1]:
 		var cable := Chunky.rounded(Vector3(0.12, 0.12, ZAP_FROM - BRIDGE_GAP[1]), 0.05, cable_color, cable_color)
 		Chunky.place(world, cable, Vector3(center_x(-70.0)+l*3.1, 0.1, (ZAP_FROM + BRIDGE_GAP[1])*0.5), glow(cable_color, 1.2))
-	prompt = city.signboard(world, Vector3(center_x(-60.0), 3.4, -60.0), "ZAP!   SPACE  /  SWIPE DOWN", 40, Color("9fb0ff"))
+	prompt = city.signboard(world, Vector3(center_x(-66.0)+0.8, 5.2, -66.0), "ZAP!   SPACE  /  SWIPE DOWN", 40, Color("9fb0ff"))
 	prompt.hide()
 	city.signboard(world, Vector3(center_x(-72.0), 2.6, -72.0), "BRIDGE OUT", 44, City.RED)
 
@@ -365,7 +365,7 @@ func build_core():
 		var band := Chunky.place(core, Chunky.barrel(0.52,0.08,AMBER,AMBER,16), Vector3.ZERO, paint)
 		band.rotation = Vector3(k*1.1, k*0.7, 0)
 	city.rim(world, Vector3(center_x(CORE_Z), 0.05, CORE_Z+1.6), 0.9, City.MINT)
-	city.signboard(world, Vector3(center_x(CORE_Z+4.0), 3.0, CORE_Z+4.0), "KICK!   SPACE  /  SWIPE DOWN", 40, City.MINT)
+	city.signboard(world, Vector3(center_x(CORE_Z-3.0), 5.2, CORE_Z-3.0), "KICK!   SPACE  /  SWIPE DOWN", 40, City.MINT)
 	for i in range(3):
 		city.arrows(Vector3(center_x(CORE_Z+10.0-i*2.6), 0.06, CORE_Z+10.0-i*2.6), 0.0, City.MINT)
 	# The socket and the shutter behind it.
